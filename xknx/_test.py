@@ -72,5 +72,5 @@ async def xknx_running():
             yield xknx
         finally:
             xknx.task_group = None
-            await tg.cancel_scope.cancel()
+            tg.cancel_scope.cancel()
 

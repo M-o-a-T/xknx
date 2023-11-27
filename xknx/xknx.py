@@ -71,13 +71,13 @@ class XKNX:
         """Async context manager for XKNX. Connect to KNX/IP devices and start state updater."""
         async with anyio.create_task_group() as tg:
             self.task_group = tg
-            self._stopped = anyio.create_event()
+            self._stopped = anyio.Event()
 
             try:
                 await self._start(state_updater=state_updater,
                                   connection_config=connection_config)
                 yield self
-                await tg.cancel_scope.cancel()
+                tg.cancel_scope.cancel()
             finally:
                 async with anyio.move_on_after(2, shield=True):
                     await self._stop()
@@ -101,7 +101,7 @@ class XKNX:
             raise RuntimeError("You need to use a context manager.")
 
         import asyncio
-        self._stopped = anyio.create_event()
+        self._stopped = anyio.Event()
         self._main_task = asyncio.create_task(self._run(state_updater=state_updater,
                                                         connection_config=connection_config))
 
@@ -146,11 +146,11 @@ class XKNX:
 
         async def _spawn(evt, p, a, k):
             nonlocal scope
-            async with anyio.open_cancel_scope() as scope:  # pylint: disable=unused-variable
+            with anyio.CancelScope() as scope:  # pylint: disable=unused-variable
                 await evt.set()
                 await p(*a, **k)
 
-        evt = anyio.create_event()
+        evt = anyio.Event()
         await self.task_group.spawn(_spawn, evt, p, a, k)
         await evt.wait()
         return scope
@@ -173,7 +173,7 @@ class XKNX:
         if self._main_task is not None:
             self._main_task.cancel()
         if self.task_group is not None:
-            await self.task_group.cancel_scope.cancel()
+            self.task_group.cancel_scope.cancel()
         if wait:
             await self._stopped.wait()
 

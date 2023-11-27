@@ -51,7 +51,7 @@ class _TelegramQueue():
         self.xknx = xknx
         self.q = create_queue(10)
         self.callbacks = set()
-        self.queue_stopped = anyio.create_event()
+        self.queue_stopped = anyio.Event()
         self.rate_limit = rate_limit
 
     def register_telegram_cb(self, telegram_cb, address_filters=None):

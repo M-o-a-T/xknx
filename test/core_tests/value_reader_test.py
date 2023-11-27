@@ -119,7 +119,7 @@ class TestValueReader(Testcase):
             telegram_wrong_address = Telegram(group_address=GroupAddress("0/0/1"),
                                               telegramtype=TelegramType.GROUP_WRITE,
                                               payload=DPTBinary(1))
-            evt = anyio.create_event()
+            evt = anyio.Event()
             async def reader():
                 await xknx.telegrams_in.start()
                 res = await value_reader.read()

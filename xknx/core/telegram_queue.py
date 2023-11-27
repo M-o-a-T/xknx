@@ -10,7 +10,7 @@ You may register callbacks to be notified if a telegram was pushed to the queue.
 import anyio
 from contextlib import contextmanager
 
-from xknx.util import create_queue
+from moat.util import create_queue
 
 try:
     from contextlib import asynccontextmanager

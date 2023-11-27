@@ -11,7 +11,7 @@ from contextlib import contextmanager
 
 from xknx.exceptions import CouldNotParseKNXIP, XKNXException
 from xknx.knxip import KNXIPFrame
-from xknx.util import create_queue
+from moat.util import create_queue
 
 
 class UDPClient:

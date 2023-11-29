@@ -95,7 +95,7 @@ class GatewayScanner():
         self.stop_on_found = stop_on_found
         self.scan_filter = scan_filter
         self.found_gateways = []  # List[GatewayDescriptor]
-        self._response_received = anyio.create_event()
+        self._response_received = anyio.Event()
 
     async def scan(self) -> List[GatewayDescriptor]:
         """Scan and return a list of GatewayDescriptors on success."""
@@ -104,7 +104,7 @@ class GatewayScanner():
             async with anyio.move_on_after(self.timeout_in_seconds):
                 await self._response_received.wait()
 
-            await tg.cancel_scope.cancel()
+            tg.cancel_scope.cancel()
         return self.found_gateways
 
     async def _send_search_requests(self, tg):
@@ -142,7 +142,7 @@ class GatewayScanner():
                 async with anyio.move_on_after(self.timeout_in_seconds):
                     async for msg in recv:
                         if await self._response_rec_callback(msg, udp_client) and self.stop_on_found:
-                            await scope.cancel()
+                            scope.cancel()
                             break
         except Exception as exc:  # pylint: disable=broad-except
             self.xknx.logger.exception("Could not connect to an KNX/IP device on %s", interface, exc_info=exc)

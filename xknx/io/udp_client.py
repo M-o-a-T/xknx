@@ -11,7 +11,7 @@ from contextlib import contextmanager
 
 from xknx.exceptions import CouldNotParseKNXIP, XKNXException
 from xknx.knxip import KNXIPFrame
-from xknx.util import create_queue
+from moat.util import create_queue
 
 
 class UDPClient:
@@ -47,7 +47,7 @@ class UDPClient:
         self.socket = None
         self.callbacks = []
         self._read_task = None
-        self.lock = anyio.create_lock()
+        self.lock = anyio.Lock()
 
     async def data_received_callback(self, raw):
         """Parse and process KNXIP frame. Callback for having received an UDP packet."""
@@ -162,6 +162,6 @@ class UDPClient:
     async def stop(self):
         """Stop UDP socket."""
         if self._read_task is not None:
-            await self._read_task.cancel()
+            self._read_task.cancel()
         if self.socket is not None:
             await self.socket.aclose()

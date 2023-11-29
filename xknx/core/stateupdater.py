@@ -23,7 +23,7 @@ class StateUpdater():
         """Stop StateUpdater."""
         if self.run_task:
             self.xknx.logger.debug("Stopping StateUpdater")
-            await self.run_task.cancel()
+            self.run_task.cancel()
             self.run_task = None
 
     async def _run(self):

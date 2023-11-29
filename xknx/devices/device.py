@@ -37,7 +37,7 @@ class Device:
         """
         if self.__evt is not None:
             raise RuntimeError("You cannot call 'Device.run' twice.")
-        self.__evt = anyio.create_event()
+        self.__evt = anyio.Event()
         self.add_to_xknx()
         try:
             await self.sync(wait_for_result=False)
@@ -72,7 +72,7 @@ class Device:
     async def after_update(self):
         """Execute callbacks after internal state has changed."""
         if self.__evt is not None:
-            evt, self.__evt = self.__evt, anyio.create_event()
+            evt, self.__evt = self.__evt, anyio.Event()
             await evt.set()
 
         for device_updated_cb in self.device_updated_cbs:

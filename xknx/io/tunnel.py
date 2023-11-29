@@ -209,7 +209,7 @@ class Tunnel():
     async def stop_reconnect(self):
         """Stop reconnect task if running."""
         if self._reconnect_task is not None:
-            await self._reconnect_task.cancel()
+            self._reconnect_task.cancel()
             self._reconnect_task = None
 
     async def stop(self):
@@ -230,7 +230,7 @@ class Tunnel():
     async def stop_heartbeat(self):
         """Stop heartbeat task if running."""
         if self._heartbeat_task is not None:
-            await self._heartbeat_task.cancel()
+            self._heartbeat_task.cancel()
             self._heartbeat_task = None
 
     async def do_heartbeat(self):

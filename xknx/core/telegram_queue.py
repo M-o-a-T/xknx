@@ -10,7 +10,7 @@ You may register callbacks to be notified if a telegram was pushed to the queue.
 import anyio
 from contextlib import contextmanager
 
-from xknx.util import create_queue
+from moat.util import create_queue
 
 try:
     from contextlib import asynccontextmanager
@@ -51,7 +51,7 @@ class _TelegramQueue():
         self.xknx = xknx
         self.q = create_queue(10)
         self.callbacks = set()
-        self.queue_stopped = anyio.create_event()
+        self.queue_stopped = anyio.Event()
         self.rate_limit = rate_limit
 
     def register_telegram_cb(self, telegram_cb, address_filters=None):

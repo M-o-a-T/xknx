@@ -101,7 +101,7 @@ class GatewayScanner():
         """Scan and return a list of GatewayDescriptors on success."""
         async with anyio.create_task_group() as tg:
             await self._send_search_requests(tg)
-            async with anyio.move_on_after(self.timeout_in_seconds):
+            with anyio.move_on_after(self.timeout_in_seconds):
                 await self._response_received.wait()
 
             tg.cancel_scope.cancel()
@@ -139,7 +139,7 @@ class GatewayScanner():
                     HPAI(ip_addr=local_addr, port=local_port)
                 knx_ip_frame.normalize()
                 await udp_client.send(knx_ip_frame)
-                async with anyio.move_on_after(self.timeout_in_seconds):
+                with anyio.move_on_after(self.timeout_in_seconds):
                     async for msg in recv:
                         if await self._response_rec_callback(msg, udp_client) and self.stop_on_found:
                             scope.cancel()
@@ -148,7 +148,7 @@ class GatewayScanner():
             self.xknx.logger.exception("Could not connect to an KNX/IP device on %s", interface, exc_info=exc)
         finally:
             if udp_client is not None:
-                async with anyio.move_on_after(1, shield=True):
+                with anyio.move_on_after(1, shield=True):
                     await udp_client.stop()
 
     async def _response_rec_callback(self, knx_ip_frame: KNXIPFrame, udp_client: UDPClient) -> None:

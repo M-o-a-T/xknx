@@ -124,11 +124,11 @@ class TestValueReader(Testcase):
                 await xknx.telegrams_in.start()
                 res = await value_reader.read()
                 assert res == expected_telegram
-                await evt.set()
+                evt.set()
 
             await xknx.spawn(reader)
             await anyio.sleep(0.1)  # reader starting up
             await xknx.telegrams_in.put(telegram_wrong_address)
             await xknx.telegrams_in.put(expected_telegram)
-            async with anyio.fail_after(999):
+            with anyio.fail_after(999):
                 await evt.wait()

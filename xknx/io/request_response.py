@@ -30,7 +30,7 @@ class RequestResponse():
         with self.udpclient.receiver(self.awaited_response_class.service_type) as recv:
             await self.send_request()
             try:
-                async with anyio.fail_after(self.timeout_in_seconds):
+                with anyio.fail_after(self.timeout_in_seconds):
                     async for msg in recv:
                         if await self.response_rec_callback(msg):
                             break

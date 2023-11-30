@@ -79,9 +79,9 @@ class XKNX:
                 yield self
                 tg.cancel_scope.cancel()
             finally:
-                async with anyio.move_on_after(2, shield=True):
+                with anyio.move_on_after(2, shield=True):
                     await self._stop()
-                    await self._stopped.set()
+                    self._stopped.set()
             pass # exiting taskgroup
 
     async def start(self,
@@ -144,15 +144,13 @@ class XKNX:
         """
         scope = None
 
-        async def _spawn(evt, p, a, k):
+        async def _spawn(p, a, k, *, task_status):
             nonlocal scope
             with anyio.CancelScope() as scope:  # pylint: disable=unused-variable
-                await evt.set()
+                task_status.started()
                 await p(*a, **k)
 
-        evt = anyio.Event()
-        await self.task_group.spawn(_spawn, evt, p, a, k)
-        await evt.wait()
+        await self.task_group.start(_spawn, p, a, k)
         return scope
 
     async def join(self):

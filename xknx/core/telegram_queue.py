@@ -119,7 +119,7 @@ class _TelegramQueue():
                 if self.rate_limit:
                     await anyio.sleep(1 / self.rate_limit)
         finally:
-            await self.queue_stopped.set()
+            self.queue_stopped.set()
 
     async def stop(self):
         """Stop telegram queue."""

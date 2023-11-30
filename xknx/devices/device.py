@@ -45,7 +45,7 @@ class Device:
         finally:
             self.remove_from_xknx()
             evt, self.__evt = self.__evt, None
-            await evt.set()
+            evt.set()
 
     def __aiter__(self):
         """Async iterator setup (no-op)."""
@@ -73,7 +73,7 @@ class Device:
         """Execute callbacks after internal state has changed."""
         if self.__evt is not None:
             evt, self.__evt = self.__evt, anyio.Event()
-            await evt.set()
+            evt.set()
 
         for device_updated_cb in self.device_updated_cbs:
             # pylint: disable=not-callable

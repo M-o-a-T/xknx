@@ -31,7 +31,7 @@ class ValueReader:
             await self.send_group_read()
             try:
                 # anyio buglet
-                async with anyio.fail_after(self.timeout_in_seconds or 0.01):
+                with anyio.fail_after(self.timeout_in_seconds or 0.01):
                     async for telegram in recv:
                         if await self.telegram_received(telegram):
                             return telegram

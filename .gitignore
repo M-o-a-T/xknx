@@ -3,6 +3,8 @@ docs/_site/
 docs/vendor/
 htmlcov
 build/
+/.eggs/
+/.pybuild/
 dist/
 xknx.egg-info/
 .cache

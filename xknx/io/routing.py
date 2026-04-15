@@ -6,11 +6,12 @@ Routing uses UDP Multicast to send and receive KNXnet/IP messages.
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 import logging
 import random
+import time
 from typing import TYPE_CHECKING, Final
 
 from xknx.cemi import CEMIFrame, CEMIMessageCode
@@ -55,7 +56,6 @@ class _RoutingFlowControl:
     __slots__ = (
         "_last_busy_frame_time",
         "_last_sent_routing_indication_time",
-        "_loop",
         "_ready",
         "_received_busy_frames",
         "_timer_task",
@@ -66,8 +66,7 @@ class _RoutingFlowControl:
     def __init__(self) -> None:
         self._last_busy_frame_time: float = 0.0
         self._last_sent_routing_indication_time: float = 0.0
-        self._loop = asyncio.get_running_loop()
-        self._ready = asyncio.Event()
+        self._ready = anyio.Event()
         self._ready.set()
         self._received_busy_frames: int = 0
         self._timer_task: asyncio.Task[None] | None = None
@@ -85,18 +84,18 @@ class _RoutingFlowControl:
         # limit RoutingIndication transmission rate according to
         # KNX Specifications 3.2.6 Communication Medium KNX IP §2.1
         # simplified version - pause 20 ms after transmit a RoutingIndication
-        elapsed = self._loop.time() - self._last_sent_routing_indication_time
+        elapsed = time.monotonic() - self._last_sent_routing_indication_time
         if elapsed < ROUTING_INDICATION_WAIT_TIME:
-            await asyncio.sleep(ROUTING_INDICATION_WAIT_TIME - elapsed)
+            await anyio.sleep(ROUTING_INDICATION_WAIT_TIME - elapsed)
 
         await self._ready.wait()
         yield
-        self._last_sent_routing_indication_time = self._loop.time()
+        self._last_sent_routing_indication_time = time.monotonic()
 
     def handle_routing_busy(self, routing_busy: RoutingBusy) -> None:
         """Handle incoming RoutingBusy."""
         self._ready.clear()
-        now = self._loop.time()
+        now = time.monotonic()
         previous_busy_frame_time = self._last_busy_frame_time
         self._last_busy_frame_time = now
         if self._wait_start_time is None:
@@ -124,7 +123,7 @@ class _RoutingFlowControl:
 
         if self._timer_task:
             self._timer_task.cancel()
-        self._timer_task = asyncio.create_task(self._resume_sending())
+        self._timer_task = taskgroup.create_task(self._resume_sending())
 
     async def _resume_sending(self) -> None:
         """Reset ready flag after wait_time_ms and fade out slowduration."""
@@ -132,13 +131,13 @@ class _RoutingFlowControl:
             random.random() * self._received_busy_frames * BUSY_RANDOM_TIME_FACTOR
         )
         slowduration = self._received_busy_frames * BUSY_SLOWDURATION_TIME_FACTOR
-        await asyncio.sleep(self._wait_time_ms / 1000 + random_wait_extension)
+        await anyio.sleep(self._wait_time_ms / 1000 + random_wait_extension)
 
         self._ready.set()
         self._wait_start_time = None
-        await asyncio.sleep(slowduration)
+        await anyio.sleep(slowduration)
         while self._received_busy_frames > 0:
-            await asyncio.sleep(BUSY_DECREMENT_TIME)
+            await anyio.sleep(BUSY_DECREMENT_TIME)
             self._received_busy_frames -= 1
 
 

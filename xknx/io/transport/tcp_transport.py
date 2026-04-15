@@ -6,7 +6,7 @@ The module is build upon asyncio stream socket functions.
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import Callable
 import logging
 
@@ -37,19 +37,6 @@ class TCPTransport(KNXIPTransport):
             self.transport: asyncio.BaseTransport | None = None
             self.data_received_callback = data_received_callback
             self.connection_lost_callback = connection_lost_callback
-
-            # Workaround for issue of TCP Transport in ProactorEventLoop in py3.10 and py3.11
-            # on Windows returning bytearray instead of bytes which lead to errors in
-            # cryptography (eg. X25519PublicKey.from_public_bytes() in IP Secure handshake)
-            # https://github.com/python/cpython/issues/99941
-            try:
-                if isinstance(asyncio.get_event_loop(), asyncio.ProactorEventLoop):  # type: ignore[attr-defined, unused-ignore] # unused-ignore for Windows
-                    self.data_received_callback = lambda data: data_received_callback(
-                        bytes(data)
-                    )
-            except AttributeError:
-                # asyncio.ProactorEventLoop is only available on Windows
-                pass
 
         def connection_made(self, transport: asyncio.BaseTransport) -> None:
             """Assign transport. Callback after udp connection was made."""
@@ -116,16 +103,7 @@ class TCPTransport(KNXIPTransport):
 
     async def connect(self) -> None:
         """Connect TCP socket."""
-        tcp_transport_factory = TCPTransport.TCPTransportFactory(
-            data_received_callback=self.data_received_callback,
-            connection_lost_callback=self._connection_lost,
-        )
-        loop = asyncio.get_running_loop()
-        (self.transport, _) = await loop.create_connection(
-            lambda: tcp_transport_factory,
-            host=self.remote_hpai.ip_addr,
-            port=self.remote_hpai.port,
-        )
+        return await anyio.connect_tcp(self.remote_hpai.ip_addr, self.remote_hpai.port)
 
     def _connection_lost(self) -> None:
         """Call assigned callback. Callback for connection lost."""

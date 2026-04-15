@@ -1,6 +1,6 @@
 """Test for CEMIHandler."""
 
-import asyncio
+import anyio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -14,7 +14,7 @@ from xknx.telegram import GroupAddress, IndividualAddress, Telegram, apci, tpci
 from ..conftest import EventLoopClockAdvancer
 
 
-async def test_wait_for_l2_confirmation(time_travel: EventLoopClockAdvancer) -> None:
+async def test_wait_for_l2_confirmation(taskgroup, time_travel: EventLoopClockAdvancer) -> None:
     """Test waiting for L_DATA.con before sending another L_DATA.req."""
     xknx = XKNX()
     xknx.knxip_interface = AsyncMock()
@@ -33,7 +33,7 @@ async def test_wait_for_l2_confirmation(time_travel: EventLoopClockAdvancer) -> 
             test_telegram,
         ),
     )
-    task = asyncio.create_task(xknx.cemi_handler.send_telegram(test_telegram))
+    task = taskgroup.create_task(xknx.cemi_handler.send_telegram(test_telegram))
     await time_travel(0)
     xknx.knxip_interface.send_cemi.assert_called_once_with(test_cemi)
     assert xknx.connection_manager.cemi_count_outgoing == 0
@@ -49,7 +49,7 @@ async def test_wait_for_l2_confirmation(time_travel: EventLoopClockAdvancer) -> 
 
     # no L_DATA.con received -> raise ConfirmationError
     xknx.knxip_interface.send_cemi.reset_mock()
-    task = asyncio.create_task(xknx.cemi_handler.send_telegram(test_telegram))
+    task = taskgroup.create_task(xknx.cemi_handler.send_telegram(test_telegram))
     await time_travel(0)
     xknx.knxip_interface.send_cemi.assert_called_once_with(test_cemi)
     with pytest.raises(ConfirmationError):

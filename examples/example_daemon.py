@@ -1,6 +1,6 @@
 """Example for daemon mode within XKNX."""
 
-import asyncio
+import anyio
 
 from xknx import XKNX
 from xknx.devices import Device, Switch
@@ -20,4 +20,4 @@ async def main() -> None:
     await xknx.stop()
 
 
-asyncio.run(main())
+anyio.run(main)

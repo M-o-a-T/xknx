@@ -1,6 +1,6 @@
 """Example for internal devices storage."""
 
-import asyncio
+import anyio
 
 from xknx import XKNX
 from xknx.devices import Switch
@@ -14,9 +14,9 @@ async def main() -> None:
     xknx.devices.async_add(switch)
 
     await xknx.devices["TestOutlet"].set_on()
-    await asyncio.sleep(2)
+    await anyio.sleep(2)
     await xknx.devices["TestOutlet"].set_off()
     await xknx.stop()
 
 
-asyncio.run(main())
+anyio.run(main)

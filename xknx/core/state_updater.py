@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import Awaitable, Callable
 from enum import Enum
 import logging
@@ -154,7 +154,8 @@ class StateUpdater:
                 )
                 # shield from cancellation so update_received() don't cancel the
                 # ValueReader leaving the telegram_received_cb until next telegram
-                await asyncio.shield(remote_value.read_state(wait_for_result=True))
+                with anyio.cancelScope(shield=True):
+                    await remote_value.read_state(wait_for_result=True)
 
         tracker_options = self.parse_tracker_options(tracker_options, str(remote_value))
         tracker = _StateTracker(
@@ -248,7 +249,7 @@ class _StateTracker:
     def start(self) -> None:
         """Start StateTracker - read state on call."""
         self.stop()
-        self._task = asyncio.create_task(self._start_init())
+        self._task = taskgroup.create_task(self._start_init())
 
     async def _start_init(self) -> None:
         """Initialize state, start update loop if appropriate."""
@@ -259,7 +260,7 @@ class _StateTracker:
     def reset(self) -> None:
         """Start / Restart StateTracker timer - wait for value to expire."""
         self.stop()
-        self._task = asyncio.create_task(self._update_loop())
+        self._task = taskgroup.create_task(self._update_loop())
 
     def stop(self) -> None:
         """Stop StateTracker."""
@@ -278,5 +279,5 @@ class _StateTracker:
         #   on successful read the while loop gets canceled when the callback calls update_received()
         #   when no telegram was received it will try again endlessly
         while True:
-            await asyncio.sleep(self.update_interval)
+            await anyio.sleep(self.update_interval)
             await self._read_state()

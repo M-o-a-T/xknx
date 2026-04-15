@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 import logging
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
@@ -94,8 +94,8 @@ class XKNX:
         self.multicast_group = multicast_group
         self.multicast_port = multicast_port
         self.rate_limit = rate_limit
-        self.sigint_received = asyncio.Event()
-        self.started = asyncio.Event()
+        self.sigint_received = anyio.Event()
+        self.started = anyio.Event()
         self.devices = Devices(started=self.started)
         self.version = VERSION
 
@@ -125,8 +125,9 @@ class XKNX:
 
     async def __aenter__(self) -> XKNX:
         """Start XKNX from context manager."""
-        await self.start()
-        return self
+        async with anyio.ccreate_task_group() as self._tg:
+            await self.start()
+            return self
 
     async def __aexit__(
         self,
@@ -135,12 +136,20 @@ class XKNX:
         traceback: TracebackType | None,
     ) -> None:
         """Stop XKNX from context manager."""
+        self._tg.cancel_scope.cancel()
         await self.stop()
 
-    async def start(self) -> None:
+    async def spawn(self, proc, *args, **kwargs) -> anyio.CancelScope:
+        """Start a task"""
+        async def _run(proc, args, kwargs, *, task_status):
+            with anyio.CancelScope() as sc:
+                task_status.started(sc)
+                await proc(*args, **kwargs)
+                
+        return await self._tg.start(_run, proc, args, kwargs)
+
+    async def _start(self) -> None:
         """Start XKNX module. Connect to KNX/IP devices and start state updater."""
-        if self.knxip_interface.connection_config.threaded:
-            await self.connection_manager.register_loop()
         self.task_registry.start()
         logger.info(
             "XKNX v%s starting %s connection to KNX bus.",
@@ -159,7 +168,7 @@ class XKNX:
         """Wait until all telegrams were processed."""
         await self.telegrams.join()
 
-    async def stop(self) -> None:
+    async def _stop(self) -> None:
         """Stop XKNX module."""
         self.devices.async_remove_device_tasks()
         self.task_registry.stop()

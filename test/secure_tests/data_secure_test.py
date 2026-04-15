@@ -1,6 +1,6 @@
 """Tests for KNX Data Secure."""
 
-import asyncio
+import anyio
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -106,8 +106,8 @@ class TestDataSecure:
             payload=apci.GroupValueRead(),
         )
 
-        task = asyncio.create_task(self.xknx.cemi_handler.send_telegram(test_telegram))
-        await asyncio.sleep(0)
+        task = taskgroup.create_task(self.xknx.cemi_handler.send_telegram(test_telegram))
+        await anyio.sleep(0)
         # Frame is passed to DataSecure class. Encryption is not tested here.
         mock_ds_outgoing_cemi.assert_called_once()
         assert isinstance(

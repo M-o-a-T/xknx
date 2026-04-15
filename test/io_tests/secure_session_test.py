@@ -1,6 +1,6 @@
 """Test Secure Session."""
 
-import asyncio
+import anyio
 from unittest.mock import Mock, patch
 
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
@@ -93,7 +93,7 @@ class TestSecureSession:
         time_travel: EventLoopClockAdvancer,
     ) -> None:
         """Test connection, handshake, keepalive and shutdown."""
-        connect_task = asyncio.create_task(self.session.connect())
+        connect_task = taskgroup.create_task(self.session.connect())
         await time_travel(0)
         mock_super_connect.assert_called_once()
         # outgoing
@@ -242,7 +242,7 @@ class TestSecureSession:
         callback_mock = Mock()
         self.session.register_callback(callback_mock)
         # setup session
-        connect_task = asyncio.create_task(self.session.connect())
+        connect_task = taskgroup.create_task(self.session.connect())
         await time_travel(0)
         session_response_frame = KNXIPFrame.init_from_body(
             SessionResponse(
@@ -320,7 +320,7 @@ class TestSecureSession:
         time_travel: EventLoopClockAdvancer,
     ) -> None:
         """Test handling invalid session response."""
-        connect_task = asyncio.create_task(self.session.connect())
+        connect_task = taskgroup.create_task(self.session.connect())
         await time_travel(0)
         session_response_frame = KNXIPFrame.init_from_body(
             SessionResponse(
@@ -354,7 +354,7 @@ class TestSecureSession:
     ) -> None:
         """Test handling initializing session without verifying server authenticity."""
         self.session._device_authentication_code = None
-        connect_task = asyncio.create_task(self.session.connect())
+        connect_task = taskgroup.create_task(self.session.connect())
         await time_travel(0)
         mock_super_send.reset_mock()
         invalid_session_response_frame = KNXIPFrame.init_from_body(
@@ -427,7 +427,7 @@ class TestSecureSession:
         time_travel: EventLoopClockAdvancer,
     ) -> None:
         """Test handling no session status while authenticating."""
-        connect_task = asyncio.create_task(self.session.connect())
+        connect_task = taskgroup.create_task(self.session.connect())
         await time_travel(0)
         session_response_frame = KNXIPFrame.init_from_body(
             SessionResponse(

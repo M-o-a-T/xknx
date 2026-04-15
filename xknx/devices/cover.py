@@ -10,7 +10,7 @@ It provides functionality for
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import Iterator
 import logging
 from typing import TYPE_CHECKING, Any, Final
@@ -260,7 +260,7 @@ class Cover(Device):
     async def _periodic_updater(self) -> None:
         """Run callback periodically while traveling."""
         while self.travelcalculator.is_traveling():
-            await asyncio.sleep(TRAVELING_CALLBACK_INTERVAL)
+            await anyio.sleep(TRAVELING_CALLBACK_INTERVAL)
             if self.travelcalculator.is_traveling():
                 # else _stop_position_update will call after_update a second time
                 self.after_update()

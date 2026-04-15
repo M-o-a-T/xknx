@@ -1,6 +1,6 @@
 """Example for Date and Time devices."""
 
-import asyncio
+import anyio
 
 from xknx import XKNX
 from xknx.devices import TimeDevice
@@ -15,4 +15,4 @@ async def main() -> None:
     await xknx.stop()
 
 
-asyncio.run(main())
+anyio.run(main)

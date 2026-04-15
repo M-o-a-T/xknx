@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-import asyncio
+import anyio
 from collections.abc import Callable
+from concurrent.futures import CancelledError
 import logging
 import random
+import time
 from typing import Final
 
 from cryptography.hazmat.primitives.asymmetric.x25519 import (
@@ -40,7 +42,6 @@ from xknx.secure.security_primitives import (
     generate_ecdh_key_pair,
 )
 from xknx.secure.util import bytes_xor, sha256_hash
-from xknx.util import asyncio_timeout
 
 from .const import SESSION_KEEPALIVE_RATE, XKNX_SERIAL_NUMBER
 from .request_response import Authenticate, Session
@@ -358,7 +359,7 @@ class SecureSession(TCPTransport, _IPSecureTransportLayer):
 
     async def _session_keepalive(self) -> None:
         """Keep session alive."""
-        await asyncio.sleep(SESSION_KEEPALIVE_RATE)
+        await anyio.sleep(SESSION_KEEPALIVE_RATE)
         self.send(
             KNXIPFrame.init_from_body(
                 SessionStatus(status=SecureSessionStatusCode.STATUS_KEEPALIVE)
@@ -391,7 +392,7 @@ class SecureSession(TCPTransport, _IPSecureTransportLayer):
         """Start or restart session keepalive task."""
         if self._keepalive_task:
             self._keepalive_task.cancel()
-        self._keepalive_task = asyncio.create_task(self._session_keepalive())
+        self._keepalive_task = taskgroup.create_task(self._session_keepalive())
 
     def stop_keepalive_task(self) -> None:
         """Stop keepalive task."""
@@ -521,7 +522,6 @@ class SecureSequenceTimer:
         "_backbone_key",
         "_clock_difference",
         "_expected_notify_handler",
-        "_loop",
         "_notify_timer_handle",
         "_transport_send",
         "latency_tolerance_ms",
@@ -553,10 +553,9 @@ class SecureSequenceTimer:
         self._backbone_key = backbone_key
         self._clock_difference: int = 0
         self._expected_notify_handler: (
-            tuple[bytes, asyncio.Future[int]]  # message_tag, synchronization future
+            tuple[bytes, anyio.Event, int]  # message_tag, synchronization future
             | None
         ) = None
-        self._loop = asyncio.get_running_loop()
         self._notify_timer_handle: asyncio.TimerHandle | None = None
         self._transport_send = transport_send
 
@@ -600,11 +599,11 @@ class SecureSequenceTimer:
             self._notify_timer_handle.cancel()
             self._notify_timer_handle = None
         if self._expected_notify_handler:
-            self._expected_notify_handler[1].cancel()
+            self._expected_notify_handler[1].set()
 
     def _monotonic_ms(self) -> int:
         """Return current monotonic time in milliseconds."""
-        return int(self._loop.time() * 1000.0)
+        return int(time.monotonic() * 1000.0)
 
     def current_timer_value(self) -> int:
         """Return current timer value in milliseconds."""
@@ -721,24 +720,24 @@ class SecureSequenceTimer:
     async def synchronize(self) -> None:
         """Synchronize timer with remote time keeper."""
         message_tag = random.randbytes(2)
-        waiter_fut: asyncio.Future[int] = self._loop.create_future()
-        self._expected_notify_handler = message_tag, waiter_fut
+        evt: anyio.Event = anyio.Event()
+        self._expected_notify_handler = mh = [message_tag, evt, None]
         self.send_timer_notify(message_tag=message_tag)
         try:
-            async with asyncio_timeout(  # 3.3 seconds at latency_ms=1000, SYNC_LATENCY_FRACTION=10%
+            with anyio.fail_after(  # 3.3 seconds at latency_ms=1000, SYNC_LATENCY_FRACTION=10%
                 self.max_delay_time_follower_update_notify
                 + 2 * self.latency_tolerance_ms / 1000
             ):
-                timer_value = await waiter_fut
-            self.update(new_value=timer_value)
-        except asyncio.TimeoutError:
+                await evt.wait()
+                if mh[2] is None:
+                    raise CancelledError()
+            self.update(new_value=mh[2])
+        except TimeoutError:
             # use highest received timer value of TimerNotify or SecureWrapper frames
             ip_secure_logger.warning(
                 "Timer synchronization not answered. Becoming time keeper."
             )
             self.timekeeper = True
-        except asyncio.CancelledError:
-            return
         finally:
             self._expected_notify_handler = None
         self.timer_authenticated = True
@@ -785,8 +784,8 @@ class SecureSequenceTimer:
             and timer_notify.serial_number == XKNX_SERIAL_NUMBER
             and timer_notify.message_tag == self._expected_notify_handler[0]
         ):
-            fut = self._expected_notify_handler[1]
-            fut.set_result(received_timer_value)
+            self._expected_notify_handler[1].set()
+            self._expected_notify_handler[2] = received_timer_value
             return
         # §2.2.2.3.2.5 Events: E1 - E4
         if received_timer_value > local_timer_value:

@@ -11,7 +11,7 @@ Telegrams addressed to IndividualAddresses are not processed by this queue.
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import Awaitable, Callable
 from functools import partial
 import logging
@@ -183,8 +183,8 @@ class TelegramQueue:
             ):
                 if self._rate_limiter is not None:
                     await self._rate_limiter
-                self._rate_limiter = asyncio.create_task(
-                    asyncio.sleep(1 / self.xknx.rate_limit)
+                self._rate_limiter = taskgroup.create_task(
+                    anyio.sleep(1 / self.xknx.rate_limit)
                 )
 
             try:

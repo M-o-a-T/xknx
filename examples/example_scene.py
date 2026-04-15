@@ -1,6 +1,6 @@
 """Example for switching a light on and off."""
 
-import asyncio
+import anyio
 
 from xknx import XKNX
 from xknx.devices import Scene
@@ -15,4 +15,4 @@ async def main() -> None:
         await scene.run()
 
 
-asyncio.run(main())
+anyio.run(main)

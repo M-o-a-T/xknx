@@ -1,6 +1,6 @@
 """Test Secure Group."""
 
-import asyncio
+import anyio
 from unittest.mock import Mock, patch
 
 import pytest
@@ -62,7 +62,7 @@ class TestSecureGroup:
             latency_ms=1000,
         )
         secure_timer = secure_group.secure_timer
-        connect_task = asyncio.create_task(secure_group.connect())
+        connect_task = taskgroup.create_task(secure_group.connect())
         await time_travel(0)
         mock_super_connect.assert_called_once()
         self.assert_timer_notify(
@@ -127,7 +127,7 @@ class TestSecureGroup:
             latency_ms=1000,
         )
         secure_timer = secure_group.secure_timer
-        connect_task = asyncio.create_task(secure_group.connect())
+        connect_task = taskgroup.create_task(secure_group.connect())
         await time_travel(0)
         mock_super_connect.assert_called_once()
         _message_tag = self.assert_timer_notify(

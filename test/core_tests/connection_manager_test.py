@@ -1,6 +1,6 @@
 """Unit test for connection manager."""
 
-import asyncio
+import anyio
 from datetime import datetime
 import threading
 from typing import Any
@@ -9,7 +9,6 @@ from unittest.mock import Mock, patch
 from xknx import XKNX
 from xknx.core import XknxConnectionState, XknxConnectionType
 from xknx.io import ConnectionConfig
-from xknx.util import asyncio_timeout
 
 
 class TestConnectionManager:
@@ -105,12 +104,11 @@ class TestConnectionManager:
             assert self.main_thread != threading.get_ident()
 
         with patch("xknx.io.KNXIPInterface._start", side_effect=set_connected):
-            await xknx.start()
-            # wait for side_effect to finish
-            async with asyncio_timeout(1):
-                await xknx.connection_manager.connected.wait()
-                await asyncio.sleep(0)
-            await xknx.stop()
+            with xknx:
+                # wait for side_effect to finish
+                with anyio.fail_after(1):
+                    await xknx.connection_manager.connected.wait()
+                    await anyio.sleep(0)
 
     async def test_connection_information(self) -> None:
         """Test connection information."""

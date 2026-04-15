@@ -7,7 +7,7 @@ SearchRequest and SearchRequestExtended frames.
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import AsyncGenerator
 from functools import partial
 import logging
@@ -36,7 +36,6 @@ from xknx.knxip.dib import (
     TunnelingSlotStatus,
 )
 from xknx.telegram import IndividualAddress
-from xknx.util import asyncio_timeout
 
 from .transport import UDPTransport
 
@@ -214,7 +213,7 @@ class GatewayScanner:
         self.stop_on_found = stop_on_found
         self.scan_filter = scan_filter or GatewayScanFilter()
         self.found_gateways: dict[HPAI, GatewayDescriptor] = {}
-        self._response_received_event = asyncio.Event()
+        self._response_received_event = anyio.Event()
 
     async def scan(self) -> list[GatewayDescriptor]:
         """Scan and return a list of GatewayDescriptors on success."""
@@ -224,7 +223,7 @@ class GatewayScanner:
     async def async_scan(self) -> AsyncGenerator[GatewayDescriptor, None]:
         """Search and yield found gateways."""
         queue: asyncio.Queue[GatewayDescriptor | None] = asyncio.Queue()
-        scan_task = asyncio.create_task(self._scan(queue=queue))
+        scan_task = taskgroup.create_task(self._scan(queue=queue))
         try:
             while True:
                 gateway = await queue.get()
@@ -265,12 +264,8 @@ class GatewayScanner:
         )
         try:
             await self._send_search_requests(udp_transport=udp_transport)
-            async with asyncio_timeout(self.timeout_in_seconds):
+            with anyio.move_on_after(self.timeout_in_seconds):
                 await self._response_received_event.wait()
-        except asyncio.TimeoutError:
-            pass
-        except asyncio.CancelledError:
-            pass
         finally:
             udp_transport.stop()
             if queue is not None:

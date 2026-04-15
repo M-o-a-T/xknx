@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-import asyncio
+import anyio
 import logging
 from typing import TYPE_CHECKING, Final
 
@@ -20,7 +20,6 @@ from xknx.knxip import (
     SearchRequestExtended,
     SearchResponseExtended,
 )
-from xknx.util import asyncio_timeout
 
 from .const import DEFAULT_MCAST_PORT
 from .transport import UDPTransport
@@ -116,7 +115,7 @@ class _SelfDescriptionQuery(ABC):
         self.local_hpai = local_hpai
 
         self.gateway_descriptor: GatewayDescriptor | None = None
-        self.response_received_event = asyncio.Event()
+        self.response_received_event = anyio.Event()
 
     @abstractmethod
     def create_knxipframe(self) -> KNXIPFrame:
@@ -130,9 +129,9 @@ class _SelfDescriptionQuery(ABC):
         frame = self.create_knxipframe()
         try:
             self.transport.send(frame)
-            async with asyncio_timeout(DESCRIPTION_TIMEOUT):
+            with anyio.fail_after(DESCRIPTION_TIMEOUT):
                 await self.response_received_event.wait()
-        except asyncio.TimeoutError:
+        except TimeoutError:
             logger.debug(
                 "Error: KNX bus did not respond in time (%s secs) to request of type '%s'",
                 DESCRIPTION_TIMEOUT,
@@ -141,7 +140,7 @@ class _SelfDescriptionQuery(ABC):
         except CommunicationError as err:
             logger.warning("Sending %s failed: %s", frame.body.__class__.__name__, err)
         finally:
-            # cleanup to not leave callbacks (for asyncio.CancelledError)
+            # cleanup to not leave callbacks
             self.transport.unregister_callback(callb)
 
     def response_rec_callback(

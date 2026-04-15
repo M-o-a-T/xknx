@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import Callable, Coroutine, Generator
 import logging
 from typing import TYPE_CHECKING, Any
@@ -76,13 +76,13 @@ class Task:
         """Start a task. Shall be called by TaskRegistry.start_task() to ensure proper registration."""
         if self.xknx is None:
             raise RuntimeError("Task must be registered before start().")
-        self._task = asyncio.create_task(self._start_internal(), name=self.name)
+        self._task = taskgroup.create_task(self._start_internal(), name=self.name)
 
     async def _start_internal(self) -> None:
         """Start a task and handle options."""
         while True:
             if self.wait_before_start:
-                await asyncio.sleep(self.wait_before_start)
+                await anyio.sleep(self.wait_before_start)
             if self.wait_for_connection:
                 assert self.xknx is not None
                 if not self.xknx.connection_manager.connected.is_set():
@@ -98,7 +98,7 @@ class Task:
 
             if self.repeat_after is None:
                 break
-            await asyncio.sleep(self.repeat_after)
+            await anyio.sleep(self.repeat_after)
 
     def __await__(self) -> Generator[None, None, None]:
         """Wait for task to be finished."""
@@ -201,7 +201,7 @@ class TaskRegistry:
         them from being garbage collected while they are still running.
         """
         # Add task to the set. This creates a strong reference so it can't be garbage collected.
-        task = asyncio.create_task(async_func)
+        task = taskgroup.create_task(async_func)
         # To prevent keeping references to finished tasks forever,
         self._background_task.add(task)
         # make each task remove its own reference from the set after

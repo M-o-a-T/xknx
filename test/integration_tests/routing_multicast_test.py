@@ -1,6 +1,6 @@
 """Tests for KNX/IP routing indications using multicast."""
 
-import asyncio
+import anyio
 from typing import Final
 from unittest.mock import Mock
 
@@ -11,7 +11,6 @@ from xknx.telegram import GroupAddress, IndividualAddress, Telegram
 from xknx.telegram.apci import GroupValueWrite
 from xknx.telegram.telegram import TelegramDirection
 from xknx.telegram.tpci import TDataGroup
-from xknx.util import asyncio_timeout
 
 # RFC 4727 multicast group for testing purposes
 # to not mess with live installations when running tests
@@ -21,7 +20,7 @@ EXPERIMENTAL_MCAST_GRP: Final = "224.0.0.254"
 async def test_routing_indication_multicast() -> None:
     """Test exchanging routing indication using multicast."""
     routing1_mock = Mock()
-    data_received = asyncio.Event()
+    data_received = anyio.Event()
     received_data: Telegram | None = None
 
     def routing2_callback(telegram: Telegram) -> None:
@@ -54,7 +53,7 @@ async def test_routing_indication_multicast() -> None:
         ),
     ):
         await xknx1.telegrams.put(msg)
-        async with asyncio_timeout(1):
+        with anyio.fail_after(1):
             await data_received.wait()
 
         msg.direction = TelegramDirection.INCOMING

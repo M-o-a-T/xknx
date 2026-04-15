@@ -1,6 +1,6 @@
 """Example for writing an individual address to a KNX device."""
 
-import asyncio
+import anyio
 import sys
 
 from xknx import XKNX
@@ -29,4 +29,4 @@ async def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    asyncio.run(main(sys.argv))
+    anyio.run(main, sys.argv)

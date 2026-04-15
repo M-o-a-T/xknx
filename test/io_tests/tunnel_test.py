@@ -1,6 +1,6 @@
 """Test for KNX/IP Tunnelling connections."""
 
-import asyncio
+import anyio
 from copy import deepcopy
 from unittest.mock import AsyncMock, MagicMock, Mock, call, patch
 
@@ -85,7 +85,7 @@ class TestUDPTunnel:
         self.tunnel.expected_sequence_number = 0x21
 
         self.tunnel.transport.data_received_callback(raw, ("192.168.1.2", 3671))
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         self.cemi_received_mock.assert_called_once_with(raw_cemi)
         send_ack_mock.assert_called_once_with(raw[7], raw[8])
 
@@ -116,7 +116,7 @@ class TestUDPTunnel:
         )
 
         self.tunnel.transport.data_received_callback(raw_ind, ("192.168.1.2", 3671))
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         response_cemi = CEMIFrame(
             code=CEMIMessageCode.L_DATA_REQ,
             data=CEMILData.init_from_telegram(
@@ -235,7 +235,7 @@ class TestUDPTunnel:
         )
         confirmation_ack = KNXIPFrame.init_from_body(TunnellingAck(sequence_counter=15))
 
-        task = asyncio.create_task(self.tunnel.send_cemi(test_cemi))
+        task = taskgroup.create_task(self.tunnel.send_cemi(test_cemi))
         await time_travel(0)
         assert mock_transport_send.call_args_list == [call(request, addr=None)]
         mock_transport_send.reset_mock()
@@ -254,7 +254,7 @@ class TestUDPTunnel:
         mock_transport_send.reset_mock()
 
         # Test raise after 2 missed ACKs (`auto_reconnect` is False)
-        task = asyncio.create_task(self.tunnel.send_cemi(test_cemi))
+        task = taskgroup.create_task(self.tunnel.send_cemi(test_cemi))
         # no ACKs received, for 2x wait time (with advancing the loop in between)
         await time_travel(1)
         await time_travel(1)
@@ -303,7 +303,7 @@ class TestUDPTunnel:
         )
         connect_frame = KNXIPFrame.init_from_body(connect_request)
 
-        connection_task = asyncio.create_task(self.tunnel.connect())
+        connection_task = taskgroup.create_task(self.tunnel.connect())
         await time_travel(0)
         mock_transport_connect.assert_called_once()
         mock_transport_send.assert_called_once_with(connect_frame)
@@ -342,7 +342,7 @@ class TestUDPTunnel:
                 raw_cemi=test_cemi.to_knx(),
             )
         )
-        send_task = asyncio.create_task(self.tunnel.send_cemi(test_cemi))
+        send_task = taskgroup.create_task(self.tunnel.send_cemi(test_cemi))
         await time_travel(0)
         mock_transport_send.assert_called_once_with(
             test_telegram_frame, addr=data_endpoint_addr
@@ -358,7 +358,7 @@ class TestUDPTunnel:
         )
         disconnect_frame = KNXIPFrame.init_from_body(disconnect_request)
 
-        disconnection_task = asyncio.create_task(self.tunnel.disconnect())
+        disconnection_task = taskgroup.create_task(self.tunnel.disconnect())
         await time_travel(0)
         mock_transport_send.assert_called_once_with(disconnect_frame)
 
@@ -426,7 +426,7 @@ class TestUDPTunnel:
 
         assert mock_transport_stop.call_count == 0
         # reconnect task will start next loop iteration
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         # once for initial stop before reconnect and once after first
         # reconnect attempt fails due to CommunicationError
         assert mock_transport_stop.call_count == 2
@@ -458,7 +458,7 @@ class TestUDPTunnel:
         )
         description_response = KNXIPFrame.init_from_body(DescriptionResponse())
 
-        task = asyncio.create_task(self.tunnel.request_description())
+        task = taskgroup.create_task(self.tunnel.request_description())
         await time_travel(0)
         mock_transport_send.assert_called_once_with(description_request)
         self.tunnel.transport.handle_knxipframe(description_response, HPAI())
@@ -508,7 +508,7 @@ class TestTCPTunnel:
         mock_transport_getsockname.return_value = local_addr
 
         # Connect
-        connection_task = asyncio.create_task(self.tunnel.connect())
+        connection_task = taskgroup.create_task(self.tunnel.connect())
         await time_travel(0)
         mock_transport_connect.assert_called_once()
 
@@ -571,7 +571,7 @@ class TestTCPTunnel:
         mock_transport_getsockname.return_value = local_addr
 
         # Connect
-        connection_task = asyncio.create_task(self.tunnel.connect())
+        connection_task = taskgroup.create_task(self.tunnel.connect())
         await time_travel(0)
         mock_transport_connect.assert_called_once()
 
@@ -633,7 +633,7 @@ class TestTCPTunnel:
         mock_transport_getsockname.return_value = local_addr
 
         # Connect
-        connection_task = asyncio.create_task(self.tunnel.connect())
+        connection_task = taskgroup.create_task(self.tunnel.connect())
         await time_travel(0)
         mock_transport_connect.assert_called_once()
 

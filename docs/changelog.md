@@ -4,6 +4,10 @@ title: Changelog
 nav_order: 2
 ---
 
+# Unreleased
+
+- replace asyncio with anyio
+
 # Changelog
 
 # 3.15.0 Task improvements 2026-02-15
@@ -1516,7 +1520,7 @@ XKNX Tunnel now does hartbeat - and reopens connections which are no longer vali
 Using `asyncio` interface, XKNX has now to be stated and stopped asynchronously:
 
 ```python
-import asyncio
+import anyio
 from xknx import XKNX, Outlet
 
 async def main():
@@ -1526,7 +1530,7 @@ async def main():
                     name='TestOutlet',
                     group_address='1/1/11')
     outlet.set_on()
-    await asyncio.sleep(2)
+    await anyio.sleep(2)
     outlet.set_off()
     await xknx.stop()
 

@@ -1,6 +1,6 @@
 """Unit test for KNX/IP Tunnelling Request/Response."""
 
-import asyncio
+import anyio
 from unittest.mock import Mock, patch
 
 from xknx.io.self_description import DescriptionQuery, request_description
@@ -64,7 +64,7 @@ class TestSelfDescription:
         description_query = DescriptionQuery(
             transport=transport_mocked, local_hpai=HPAI(*local_addr)
         )
-        task = asyncio.create_task(description_query.start())
+        task = taskgroup.create_task(description_query.start())
         await time_travel(0)
         mock_transport_send.assert_called_once_with(description_request)
         transport_mocked.data_received_callback(
@@ -96,7 +96,7 @@ class TestSelfDescription:
                 "xknx.io.self_description.DescriptionQuery", wraps=DescriptionQuery
             ) as description_query_mock,
         ):
-            task = asyncio.create_task(request_description(remote_addr[0]))
+            task = taskgroup.create_task(request_description(remote_addr[0]))
             await time_travel(0)
             transport_connect_mock.assert_called_once_with()
             assert transport_send_mock.call_count == 1
@@ -138,7 +138,7 @@ class TestSelfDescription:
                 "xknx.io.self_description.DescriptionQuery", wraps=DescriptionQuery
             ) as description_query_mock,
         ):
-            task = asyncio.create_task(request_description(remote_addr[0]))
+            task = taskgroup.create_task(request_description(remote_addr[0]))
             await time_travel(0)
             transport_connect_mock.assert_called_once_with()
             assert transport_send_mock.call_count == 1

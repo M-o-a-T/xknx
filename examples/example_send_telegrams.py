@@ -1,6 +1,6 @@
 """Example for sending generic telegrams to the KNX bus."""
 
-import asyncio
+import anyio
 import logging
 
 from xknx import XKNX
@@ -20,4 +20,4 @@ async def main() -> None:
         group_value_response(xknx, "5/1/20", True)
 
 
-asyncio.run(main())
+anyio.run(main)

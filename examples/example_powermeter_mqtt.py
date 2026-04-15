@@ -16,7 +16,7 @@ Please join XKNX on Discord (https://discord.gg/EuAQDXU) and chat with JohanElmi
 specific questions.
 """
 
-import asyncio
+import anyio
 import re
 import sys
 
@@ -230,4 +230,4 @@ async def main() -> None:
     await mqttc.disconnect()
 
 
-asyncio.run(main())
+anyio.run(main)

@@ -9,7 +9,7 @@ KNXIPInterface manages KNX/IP Tunneling or Routing connections.
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import Coroutine
 import logging
 import threading
@@ -50,7 +50,7 @@ def knx_interface_factory(
 ) -> KNXIPInterface:
     """Create KNX/IP interface from config."""
     if connection_config.threaded:
-        return KNXIPInterfaceThreaded(xknx=xknx, connection_config=connection_config)
+        raise RuntimeError("The threaded interface is not implemented")
     return KNXIPInterface(xknx=xknx, connection_config=connection_config)
 
 
@@ -490,101 +490,4 @@ class KNXIPInterface:
             return self._gateway_info
         if isinstance(self._interface, _Tunnel):
             return await self._interface.request_description()
-        return None
-
-
-class KNXIPInterfaceThreaded(KNXIPInterface):
-    """Class for managing KNX/IP Tunneling or Routing connections."""
-
-    __slots__ = ("_connection_thread", "_main_loop", "_thread_loop")
-
-    def __init__(
-        self,
-        xknx: XKNX,
-        connection_config: ConnectionConfig | None = None,
-    ) -> None:
-        """Initialize KNXIPInterface class."""
-        super().__init__(xknx, connection_config)
-        self._main_loop: asyncio.AbstractEventLoop = asyncio.get_running_loop()
-        self._connection_thread: threading.Thread | None = None
-        self._thread_loop: asyncio.AbstractEventLoop | None = None
-
-    def _init_connection_thread(self) -> None:
-        """Start KNX/IP interface in its own thread."""
-        loop_loaded = threading.Event()
-        self._connection_thread = threading.Thread(
-            target=self._init_connection_loop,
-            args=[loop_loaded],
-            name="KNX Interface",
-            daemon=True,
-        )
-        self._connection_thread.start()
-        loop_loaded.wait()  # wait for the thread to initialize its loop
-
-    def _init_connection_loop(self, loop_loaded: threading.Event) -> None:
-        """Start KNX/IP interface in its own thread."""
-        self._thread_loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(self._thread_loop)
-        loop_loaded.set()
-        self._thread_loop.run_forever()
-
-    async def _await_from_connection_thread(self, coro: Coroutine[Any, Any, T]) -> T:
-        """Await coroutine in different thread."""
-        if self._thread_loop is None:
-            raise CommunicationError("KNX connection thread not initialized.")
-
-        fut = asyncio.run_coroutine_threadsafe(coro, self._thread_loop)
-        finished = threading.Event()
-
-        def fut_finished_cb(_: concurrent.futures.Future[T]) -> None:
-            """Fire threading.Event when the future is finished."""
-            finished.set()
-
-        fut.add_done_callback(fut_finished_cb)
-        # wait on that event in an executor, yielding control to _main_loop
-        await self._main_loop.run_in_executor(None, finished.wait)
-        return fut.result()
-
-    async def start(self) -> None:
-        """Start KNX/IP interface."""
-        if self._connection_thread is not None or self._thread_loop is not None:
-            raise CommunicationError("KNX threaded interface already initialized.")
-        await self._main_loop.run_in_executor(None, self._init_connection_thread)
-        try:
-            return await self._await_from_connection_thread(self._start())
-        except CommunicationError:
-            await self.stop()
-            raise
-
-    async def stop(self) -> None:
-        """Stop connected interface (either Tunneling or Routing)."""
-        if self._interface is not None:
-            await self._await_from_connection_thread(self._interface.disconnect())
-            self._interface = None
-        if self._thread_loop is not None:
-            self._thread_loop.call_soon_threadsafe(self._thread_loop.stop)
-            self._thread_loop = None
-        if self._connection_thread is not None:
-            self._connection_thread.join()
-            self._connection_thread = None
-
-    def cemi_received(self, raw_cemi: bytes) -> None:
-        """Pass CEMIFrame to CEMIHandler. Callback for having received CEMIFrames."""
-        self._main_loop.call_soon_threadsafe(super().cemi_received, raw_cemi)
-
-    async def send_cemi(self, cemi: CEMIFrame) -> None:
-        """Send CEMIFrame to connected device (either Tunneling or Routing)."""
-        if self._interface is None:
-            raise CommunicationError("KNX/IP interface not connected")
-
-        return await self._await_from_connection_thread(self._interface.send_cemi(cemi))
-
-    async def gateway_info(self) -> GatewayDescriptor | None:
-        """Get gateway descriptor from interface."""
-        if self._gateway_info is not None:
-            return self._gateway_info
-        if isinstance(self._interface, _Tunnel):
-            return await self._await_from_connection_thread(
-                self._interface.request_description()
-            )
         return None

@@ -383,9 +383,6 @@ class TestKNXIPInterface:
             interface = knx_interface_factory(self.xknx, connection_config)
             with pytest.raises(CommunicationError):
                 await interface.start()
-            # thread and loop are cleaned up after unsuccessful start
-            assert interface._connection_thread is None
-            assert interface._thread_loop is None
 
     async def test_start_secure_connection_knx_keys_user_id(self) -> None:
         """Test starting a secure connection from a knxkeys file with user_id."""

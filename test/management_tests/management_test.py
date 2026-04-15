@@ -1,6 +1,6 @@
 """Test management handling."""
 
-import asyncio
+import anyio
 from unittest.mock import AsyncMock, call, patch
 
 import pytest
@@ -87,13 +87,13 @@ async def test_ack_timeout(time_travel: EventLoopClockAdvancer) -> None:
         tpci=tpci.TDataConnected(0),
         payload=apci.DeviceDescriptorRead(descriptor=0),
     )
-    task = asyncio.create_task(
+    task = taskgroup.create_task(
         conn.request(
             payload=apci.DeviceDescriptorRead(descriptor=0),
             expected=apci.DeviceDescriptorResponse,
         )
     )
-    await asyncio.sleep(0)
+    await anyio.sleep(0)
     assert xknx.cemi_handler.send_telegram.call_args_list == [
         call(device_desc_read),
     ]
@@ -158,7 +158,7 @@ async def test_reject_incoming_connection() -> None:
     )
     with patch("xknx.cemi.CEMIHandler.send_telegram") as send_telegram:
         xknx.cemi_handler.telegram_received(connect)
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         assert send_telegram.call_args_list == [call(disconnect)]
 
 
@@ -182,7 +182,7 @@ async def test_incoming_unexpected_numbered_telegram() -> None:
     )
     with patch("xknx.cemi.CEMIHandler.send_telegram") as send_telegram:
         xknx.cemi_handler.telegram_received(device_desc_read)
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         assert send_telegram.call_args_list == [call(ack)]
 
 
@@ -215,7 +215,7 @@ async def test_incoming_wrong_address() -> None:
         xknx.cemi_handler.telegram_received(connect)
         xknx.cemi_handler.telegram_received(ack)
         xknx.cemi_handler.telegram_received(disconnect)
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         send_telegram.assert_not_called()
 
 
@@ -265,14 +265,14 @@ async def test_p2p_rate_limit(
     conn = await xknx.management.connect(ia, rate_limit)
 
     # create task and request data
-    task = asyncio.create_task(
+    task = taskgroup.create_task(
         conn.request(
             payload=apci.DeviceDescriptorRead(descriptor=0),
             expected=apci.DeviceDescriptorResponse,
         )
     )
 
-    await asyncio.sleep(0)
+    await anyio.sleep(0)
     send_responses(0)
 
     await task
@@ -280,13 +280,13 @@ async def test_p2p_rate_limit(
     xknx.cemi_handler.reset_mock()
 
     # create second task
-    task = asyncio.create_task(
+    task = taskgroup.create_task(
         conn.request(
             payload=apci.DeviceDescriptorRead(descriptor=0),
             expected=apci.DeviceDescriptorResponse,
         )
     )
-    await asyncio.sleep(0)
+    await anyio.sleep(0)
 
     if rate_limit:
         await time_travel(0.5 / rate_limit)

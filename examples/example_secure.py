@@ -1,6 +1,6 @@
 """Example for connecting to a KNX IP Secure Tunnel."""
 
-import asyncio
+import anyio
 import logging
 
 from xknx import XKNX
@@ -29,8 +29,8 @@ async def main() -> None:
     await xknx.start()
     print("Tunnel connected")
     group_value_write(xknx, "1/0/32", True)
-    await asyncio.sleep(5)
+    await anyio.sleep(5)
     await xknx.stop()
 
 
-asyncio.run(main())
+anyio.run(main)

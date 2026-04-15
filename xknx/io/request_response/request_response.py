@@ -6,13 +6,12 @@ Will report if the corresponding answer was not received.
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 import logging
 
 from xknx.exceptions import CommunicationError
 from xknx.io.transport import KNXIPTransport
 from xknx.knxip import HPAI, ErrorCode, KNXIPBody, KNXIPBodyResponse, KNXIPFrame
-from xknx.util import asyncio_timeout
 
 logger = logging.getLogger("xknx.log")
 
@@ -29,7 +28,7 @@ class RequestResponse:
         """Initialize RequstResponse class."""
         self.transport = transport
         self.awaited_response_class: type[KNXIPBody] = awaited_response_class
-        self.response_received_event = asyncio.Event()
+        self.response_received_event = anyio.Event()
         self.success = False
         self.timeout_in_seconds = timeout_in_seconds
 
@@ -46,9 +45,9 @@ class RequestResponse:
         )
         try:
             await self.send_request()
-            async with asyncio_timeout(self.timeout_in_seconds):
+            with anyio.fail_after(self.timeout_in_seconds):
                 await self.response_received_event.wait()
-        except asyncio.TimeoutError:
+        except TimeoutError:
             logger.debug(
                 "Error: KNX bus did not respond in time (%s secs) to request of type '%s'",
                 self.timeout_in_seconds,
@@ -59,7 +58,7 @@ class RequestResponse:
                 "Sending request of type '%s' failed: %s", self.__class__.__name__, err
             )
         finally:
-            # cleanup to not leave callbacks (for asyncio.CancelledError)
+            # cleanup to not leave callbacks
             self.transport.unregister_callback(callb)
 
     async def send_request(self) -> None:

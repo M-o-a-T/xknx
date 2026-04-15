@@ -1,6 +1,6 @@
 """Unit test for KNX/IP gateway scanner."""
 
-import asyncio
+import anyio
 from typing import Any
 from unittest.mock import Mock, create_autospec, patch
 
@@ -357,7 +357,7 @@ class TestGatewayScanner:
         """Test gateway scanner timeout."""
         xknx = XKNX()
         gateway_scanner = GatewayScanner(xknx)
-        timed_out_scan_task = asyncio.create_task(gateway_scanner.scan())
+        timed_out_scan_task = taskgroup.create_task(gateway_scanner.scan())
         await time_travel(gateway_scanner.timeout_in_seconds)
         # Unsuccessful scan() returns empty list
         assert await timed_out_scan_task == []
@@ -390,7 +390,7 @@ class TestGatewayScanner:
                 return_value=("10.1.1.2", 56789),
             ),
         ):
-            timed_out_scan_task = asyncio.create_task(test())
+            timed_out_scan_task = taskgroup.create_task(test())
             await time_travel(3)
             assert await timed_out_scan_task
         # no matching interface found
@@ -398,7 +398,7 @@ class TestGatewayScanner:
             "xknx.io.util.get_default_local_ip",
             return_value=None,
         ):
-            timed_out_scan_task = asyncio.create_task(test())
+            timed_out_scan_task = taskgroup.create_task(test())
             await time_travel(3)
             with pytest.raises(XKNXException):
                 await timed_out_scan_task
@@ -434,7 +434,7 @@ class TestGatewayScanner:
                 "xknx.io.gateway_scanner.UDPTransport.register_callback"
             ) as register_callback_mock,
         ):
-            scan_task = asyncio.create_task(test())
+            scan_task = taskgroup.create_task(test())
             await time_travel(0)
             _fished_response_rec_callback = register_callback_mock.call_args.args[0]
             _fished_response_rec_callback(

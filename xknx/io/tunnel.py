@@ -7,7 +7,7 @@ Tunnels connect to KNX/IP devices directly via UDP or TCP and build a static con
 from __future__ import annotations
 
 from abc import abstractmethod
-import asyncio
+import anyio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 import logging
@@ -50,6 +50,7 @@ class _Tunnel(Interface):
         "_data_endpoint_addr",
         "_heartbeat_task",
         "_reconnect_task",
+        "_reconnected",
         "_requested_address",
         "_send_lock",
         "_src_address",
@@ -83,7 +84,8 @@ class _Tunnel(Interface):
         self.cemi_received_callback = cemi_received_callback
         self._data_endpoint_addr: tuple[str, int] | None = None
         self._heartbeat_task: asyncio.Task[None] | None = None
-        self._reconnect_task: asyncio.Task[None] | None = None
+        self._reconnect_task: anyio.CancelScope | None = None
+        self._reconnected: anyio.Event | None = None
         self._requested_address: IndividualAddress | None = None
         self._src_address = IndividualAddress(0)
         self._send_lock = asyncio.Lock()
@@ -157,13 +159,8 @@ class _Tunnel(Interface):
             # _tunnel_lost might be called multiple times when the transport receives
             # multiple invalid frames - ensure only one reconnect task is started
             if self._reconnect_task is None:
-
-                def _reconnect_task_cleanup(_: asyncio.Task[None]) -> None:
-                    """Cleanup task so we don't need to check `done()` or do it explicitly everywhere."""
-                    self._reconnect_task = None
-
-                self._reconnect_task = asyncio.create_task(self._reconnect())
-                self._reconnect_task.add_done_callback(_reconnect_task_cleanup)
+                self._reconnected = anyio.Event()
+                self._reconnect_task = taskgroup.create_task(self._reconnect())
             else:
                 logger.debug("Reconnect already in progress.")
             return
@@ -183,28 +180,32 @@ class _Tunnel(Interface):
 
     async def _reconnect(self) -> None:
         """Reconnect to tunnel device."""
-        self._prepare_disconnect()
-        if self.transport.transport:
-            # when server issued DisconnectRequest communication_channel is already None so this is a no-op
-            await self._disconnect_request()
-            self._data_endpoint_addr = None
-            self.transport.stop()
+        try:
+            self._prepare_disconnect()
+            if self.transport.transport:
+                # when server issued DisconnectRequest communication_channel is already None so this is a no-op
+                await self._disconnect_request()
+                self._data_endpoint_addr = None
+                self.transport.stop()
 
-        attempt = 1
-        while True:
-            try:
-                logger.debug("Reconnecting to KNX bus... (attempt %s)", attempt)
-                await self.connect()
-            except CommunicationError:
-                attempt += 1
-                logger.debug(
-                    "Reconnection to KNX bus failed. Trying again in %s seconds.",
-                    self.auto_reconnect_wait,
-                )
-                await asyncio.sleep(self.auto_reconnect_wait)
-            else:
-                logger.info("Successfully reconnected to KNX bus.")
-                break
+            attempt = 1
+            while True:
+                try:
+                    logger.debug("Reconnecting to KNX bus... (attempt %s)", attempt)
+                    await self.connect()
+                except CommunicationError:
+                    attempt += 1
+                    logger.debug(
+                        "Reconnection to KNX bus failed. Trying again in %s seconds.",
+                        self.auto_reconnect_wait,
+                    )
+                    await anyio.sleep(self.auto_reconnect_wait)
+                else:
+                    logger.info("Successfully reconnected to KNX bus.")
+                    break
+        finally:
+            self._reconnect_task = None
+            self._reconnected.set()
 
     def _prepare_disconnect(self) -> None:
         """Prepare for disconnect. Stop tunnel related tasks and set connection state."""
@@ -216,6 +217,7 @@ class _Tunnel(Interface):
     def _stop_reconnect(self) -> None:
         """Stop reconnect task if running."""
         if self._reconnect_task is not None:
+            self._reconnected = None
             self._reconnect_task.cancel()
 
     async def disconnect(self) -> None:
@@ -319,11 +321,8 @@ class _Tunnel(Interface):
         """Lock for sending frames sequentially and waiting for reconnect if applicable."""
         async with self._send_lock:
             # don't drop frames when reconnecting - wait for reconnect to finish
-            if self._reconnect_task is not None:
-                try:
-                    await self._reconnect_task
-                except asyncio.CancelledError:
-                    pass
+            if self._reconnected is not None:
+                await self._reconnected.wait()
             yield
 
     async def send_cemi(self, cemi: CEMIFrame) -> None:
@@ -406,7 +405,7 @@ class _Tunnel(Interface):
 
     def start_heartbeat(self) -> None:
         """Start heartbeat for monitoring state of tunnel, as suggested by 03.08.02 KNX Core 5.4."""
-        self._heartbeat_task = asyncio.create_task(self.do_heartbeat())
+        self._heartbeat_task = taskgroup.create_task(self.do_heartbeat())
 
     def stop_heartbeat(self) -> None:
         """Stop heartbeat task if running."""
@@ -418,7 +417,7 @@ class _Tunnel(Interface):
         """Heartbeat: Worker task, endless loop for sending heartbeat requests."""
         while True:
             try:
-                await asyncio.sleep(HEARTBEAT_RATE)
+                await anyio.sleep(HEARTBEAT_RATE)
                 success, _ = await self._connectionstate_request()
                 if not success:
                     await self._do_heartbeat_failed()
@@ -556,11 +555,11 @@ class UDPTunnel(_Tunnel):
                     raise CommunicationError(
                         "Sending TunnellingRequest failed twice. No reconnect.", True
                     )
-                try:
-                    await self._reconnect_task
-                except asyncio.CancelledError:
+                if self._reconnected is not None:
+                    await self._reconnected.wait()
+                if self._reconnected is None:
                     raise CommunicationError(
-                        "Sending TunnellingRequest failed twice. Reconnect was cancelled.",
+                        "Sending TunnellingRequest failed. Reconnect was cancelled.",
                         True,
                     ) from None
 
@@ -614,7 +613,7 @@ class UDPTunnel(_Tunnel):
         """
 
         async def _schedule_tunnel_lost() -> None:
-            await asyncio.sleep(seconds)
+            await anyio.sleep(seconds)
             logger.warning(
                 "TunnellingRequest with expected sequence number %s was not received within %s seconds "
                 "after an unexpected sequence number was received. Closing tunnel connection.",
@@ -630,7 +629,7 @@ class UDPTunnel(_Tunnel):
             self._invalid_sequence_number_reconnect_task is None
             and self._reconnect_task is None
         ):
-            self._invalid_sequence_number_reconnect_task = asyncio.create_task(
+            self._invalid_sequence_number_reconnect_task = taskgroup.create_task(
                 _schedule_tunnel_lost()
             )
 

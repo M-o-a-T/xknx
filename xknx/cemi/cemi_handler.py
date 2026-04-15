@@ -8,7 +8,7 @@ can be a remote server when using IP tunnelling or a local server when using IP 
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 import logging
 from typing import TYPE_CHECKING
 
@@ -23,7 +23,6 @@ from xknx.exceptions import (
 from xknx.secure.data_secure import DataSecure, is_data_secure
 from xknx.secure.keyring import Keyring
 from xknx.telegram import IndividualAddress, Telegram, TelegramDirection, tpci
-from xknx.util import asyncio_timeout
 
 from .cemi_frame import CEMIFrame, CEMILData
 from .const import CEMIMessageCode
@@ -47,7 +46,7 @@ class CEMIHandler:
         """Initialize CEMIHandler class."""
         self.xknx = xknx
         self.data_secure: DataSecure | None = None
-        self._l_data_confirmation_event = asyncio.Event()
+        self._l_data_confirmation_event = anyio.Event()
 
     def data_secure_init(self, keyring: Keyring | None) -> None:
         """Initialize DataSecure."""
@@ -85,9 +84,9 @@ class CEMIHandler:
             raise ex
 
         try:
-            async with asyncio_timeout(REQUEST_TO_CONFIRMATION_TIMEOUT):
+            with anyio.fail_after(REQUEST_TO_CONFIRMATION_TIMEOUT):
                 await self._l_data_confirmation_event.wait()
-        except asyncio.TimeoutError:
+        except TimeoutError:
             self.xknx.connection_manager.cemi_count_outgoing_error += 1
             raise ConfirmationError(
                 f"L_DATA_CON Data Link Layer confirmation timed out for {cemi}"

@@ -36,7 +36,7 @@ await xknx.devices['TimeTest'].sync()
 When XKNX is started, a DateDevice, DateTimeDevice or TimeDevice will automatically send the time to the KNX bus every hour. This can be disabled by setting `localtime=False`.
 
 ```python
-import asyncio
+import anyio
 from xknx import XKNX
 from xknx.devices import DateTimeDevice
 
@@ -46,7 +46,7 @@ async def main():
         xknx.devices.async_add(dt_device)
         print("Sending datetime object to KNX bus every hour")
 
-asyncio.run(main())
+anyio.run(main)
 ```
 
 ## [](#header-2)Interface

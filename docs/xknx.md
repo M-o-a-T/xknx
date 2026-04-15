@@ -99,7 +99,7 @@ Will disconnect from tunneling devices and stop the different queues.
 You can also use an asynchronous context manager instead of calling `xknx.start()` and `xknx.stop()`:
 
 ```python
-import asyncio
+import anyio
 
 async def main():
     async with XKNX() as xknx:
@@ -111,7 +111,7 @@ async def main():
 
         await switch.set_on()
 
-asyncio.run(main())
+anyio.run(main)
 ```
 
 # [](#header-2)Devices
@@ -138,7 +138,7 @@ await xknx.devices['TestSwitch'].set_off()
 A callback `telegram_received_cb` will be called for each KNX telegram received by the XKNX daemon. Example:
 
 ```python
-import asyncio
+import anyio
 from xknx import XKNX
 from xknx.telegram import Telegram
 
@@ -150,13 +150,13 @@ async def main():
     await xknx.start()
     await xknx.stop()
 
-asyncio.run(main())
+anyio.run(main)
 ```
 
 For all devices stored in the `devices` storage (see [above](#devices)) a callback for each update may be defined:
 
 ```python
-import asyncio
+import anyio
 from xknx import XKNX
 from xknx.devices import Device, Switch
 
@@ -174,13 +174,13 @@ async def main():
     await xknx.start()
     await xknx.stop()
 
-asyncio.run(main())
+anyio.run(main)
 ```
 
 A callback `connection_state_changed_cb` will be called every time the connection state to the gateway changes. Example:
 
 ```python
-import asyncio
+import anyio
 from xknx import XKNX
 from xknx.core import XknxConnectionState
 
@@ -194,5 +194,5 @@ async def main():
     await xknx.start()
     await xknx.stop()
 
-asyncio.run(main())
+anyio.run(main)
 ```

@@ -14,7 +14,7 @@ XKNX is an Asynchronous Python library for reading and writing [KNX](<https://en
 
 XKNX...
 
-- ... does [cooperative multitasking via asyncio](https://github.com/XKNX/xknx/blob/main/examples/example_light_state.py) and is 100% thread safe.
+- ... does [cooperative multitasking via anyio](https://github.com/XKNX/xknx/blob/main/examples/example_light_state.py) and is 100% thread safe.
 - ... provides support for KNX/IP [routing](https://github.com/XKNX/xknx/blob/main/xknx/io/routing.py) _and_ [tunneling](https://github.com/XKNX/xknx/blob/main/xknx/io/tunnel.py) devices.
 - ... supports KNX IP Secure - via tunneling or routing.
 - ... supports KNX Data Secure group communication.
@@ -38,7 +38,7 @@ pip install xknx
 ## [](#header-2)Hello World
 
 ```python
-import asyncio
+import anyio
 from xknx import XKNX
 from xknx.tools import group_value_write
 
@@ -51,7 +51,7 @@ async def main():
         # send a Telegram with an encoded value
         group_value_write(xknx, "1/2/4", 50, value_type="percent")
 
-asyncio.run(main())
+anyio.run(main)
 ```
 
 For more examples please check out the [examples page](https://github.com/XKNX/xknx/tree/main/examples)

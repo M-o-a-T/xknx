@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 import getopt  # pylint: disable=deprecated-module
 import sys
 from typing import TYPE_CHECKING
@@ -138,4 +138,4 @@ async def main(argv: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main(sys.argv[1:]))
+    anyio.run(main, sys.argv[1:])

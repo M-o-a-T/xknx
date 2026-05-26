@@ -13,7 +13,7 @@ XKNX is using [asyncio](https://www.python.org/dev/peps/pep-3156/) for single-th
 This allows concurrency in a thread safe manner.
 
 ```python
-import asyncio
+import anyio
 from xknx import XKNX
 
 async def main():
@@ -25,7 +25,7 @@ async def main():
 
     await xknx.stop()
 
-asyncio.run(main())
+anyio.run(main)
 ```
 
 # [](#header-2)Explanation En Dé­tail:

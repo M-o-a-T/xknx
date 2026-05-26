@@ -1,6 +1,6 @@
 """Unit test for value reader."""
 
-import asyncio
+import anyio
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -73,9 +73,9 @@ class TestValueReader:
         xknx = XKNX()
         value_reader = ValueReader(xknx, GroupAddress("0/0/1"))
         value_reader.response_received_event.wait = MagicMock(
-            side_effect=asyncio.CancelledError()
+            side_effect=anyio.get_cancelled_exc_class()()
         )
-        with pytest.raises(asyncio.CancelledError):
+        with pytest.raises(anyio.get_cancelled_exc_class()):
             await value_reader.read()
 
         # GroupValueRead telegram is still in the queue because we are not actually processing it

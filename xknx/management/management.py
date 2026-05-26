@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Generator
 from contextlib import asynccontextmanager
 import logging
 import time
 from typing import TYPE_CHECKING
 
+from xknx._future import _Future
 from xknx.exceptions import (
     CommunicationError,
     ConfirmationError,
@@ -16,6 +17,7 @@ from xknx.exceptions import (
     ManagementConnectionRefused,
     ManagementConnectionTimeout,
 )
+from xknx._queue import _Queue
 from xknx.telegram import GroupAddress, IndividualAddress, Telegram
 from xknx.telegram.apci import APCI
 from xknx.telegram.tpci import (
@@ -26,7 +28,7 @@ from xknx.telegram.tpci import (
     TDisconnect,
     TNak,
 )
-from xknx.util import asyncio_timeout
+from xknx.util import anyio_timeout
 
 if TYPE_CHECKING:
     from xknx.xknx import XKNX
@@ -162,7 +164,7 @@ class BroadcastContext:
 
     def __init__(self) -> None:
         """Initialize BroadcastContext class."""
-        self.queue: asyncio.Queue[Telegram] = asyncio.Queue()
+        self.queue: _Queue[Telegram] = _Queue()
 
     async def receive(
         self,
@@ -211,10 +213,8 @@ class P2PConnection:
 
         self._last_response_time: float = 0
 
-        self._ack_waiter: asyncio.Future[TAck | TNak] | None = None
-        self._response_waiter: asyncio.Future[Telegram] = (
-            asyncio.get_event_loop().create_future()
-        )
+        self._ack_waiter: _Future[TAck | TNak] | None = None
+        self._response_waiter: _Future[Telegram] = _Future()
 
     @staticmethod
     def _sequence_number_generator() -> Generator[int, None, None]:
@@ -370,7 +370,7 @@ class P2PConnection:
             ) from None
         finally:
             # set up new Future for the next request
-            self._response_waiter = asyncio.get_event_loop().create_future()
+            self._response_waiter = _Future()
 
         if expected_payload and not isinstance(telegram.payload, expected_payload):
             raise ManagementConnectionError(
@@ -390,7 +390,7 @@ class P2PConnection:
             time_diff = time.time() - self._last_response_time
             wait_time = 1 / self.rate_limit
             if time_diff < wait_time:
-                await asyncio.sleep(wait_time - time_diff)
+                await anyio.sleep(wait_time - time_diff)
 
         await self._send_data(payload)
         response = await self._receive(expected)

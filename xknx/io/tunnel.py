@@ -7,7 +7,7 @@ Tunnels connect to KNX/IP devices directly via UDP or TCP and build a static con
 from __future__ import annotations
 
 from abc import abstractmethod
-import asyncio
+import anyio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 import logging
@@ -201,7 +201,7 @@ class _Tunnel(Interface):
                     "Reconnection to KNX bus failed. Trying again in %s seconds.",
                     self.auto_reconnect_wait,
                 )
-                await asyncio.sleep(self.auto_reconnect_wait)
+                await anyio.sleep(self.auto_reconnect_wait)
             else:
                 logger.info("Successfully reconnected to KNX bus.")
                 break
@@ -322,7 +322,7 @@ class _Tunnel(Interface):
             if self._reconnect_task is not None:
                 try:
                     await self._reconnect_task
-                except asyncio.CancelledError:
+                except anyio.get_cancelled_exc_class():
                     pass
             yield
 
@@ -418,7 +418,7 @@ class _Tunnel(Interface):
         """Heartbeat: Worker task, endless loop for sending heartbeat requests."""
         while True:
             try:
-                await asyncio.sleep(HEARTBEAT_RATE)
+                await anyio.sleep(HEARTBEAT_RATE)
                 success, _ = await self._connectionstate_request()
                 if not success:
                     await self._do_heartbeat_failed()
@@ -558,7 +558,7 @@ class UDPTunnel(_Tunnel):
                     )
                 try:
                     await self._reconnect_task
-                except asyncio.CancelledError:
+                except anyio.get_cancelled_exc_class():
                     raise CommunicationError(
                         "Sending TunnellingRequest failed twice. Reconnect was cancelled.",
                         True,
@@ -614,7 +614,7 @@ class UDPTunnel(_Tunnel):
         """
 
         async def _schedule_tunnel_lost() -> None:
-            await asyncio.sleep(seconds)
+            await anyio.sleep(seconds)
             logger.warning(
                 "TunnellingRequest with expected sequence number %s was not received within %s seconds "
                 "after an unexpected sequence number was received. Closing tunnel connection.",

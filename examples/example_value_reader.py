@@ -1,6 +1,6 @@
 """Example on how to read a value from KNX bus."""
 
-import asyncio
+import anyio
 
 from xknx import XKNX
 from xknx.core import ValueReader
@@ -20,4 +20,4 @@ async def main() -> None:
         print(f"Telegram: {telegram}")
 
 
-asyncio.run(main())
+anyio.run(main)

@@ -8,7 +8,7 @@ Abstract base for a specific IP transports (TCP or UDP).
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-import asyncio
+import anyio
 from collections.abc import Callable
 import logging
 from typing import cast

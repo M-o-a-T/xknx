@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 import logging
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
@@ -10,6 +10,7 @@ import signal
 from sys import platform
 from types import TracebackType
 
+from xknx._queue import _Queue
 from xknx.cemi import CEMIHandler
 from xknx.core import (
     ConnectionManager,
@@ -45,7 +46,6 @@ class XKNX:
         "cemi_handler",
         "connection_manager",
         "current_address",
-        "daemon_mode",
         "devices",
         "group_address_dpt",
         "knxip_interface",
@@ -53,7 +53,6 @@ class XKNX:
         "multicast_group",
         "multicast_port",
         "rate_limit",
-        "sigint_received",
         "started",
         "state_updater",
         "task_registry",
@@ -73,7 +72,6 @@ class XKNX:
         multicast_port: int = DEFAULT_MCAST_PORT,
         log_directory: str | None = None,
         state_updater: TrackerOptionType = False,
-        daemon_mode: bool = False,
         connection_config: ConnectionConfig | None = None,
     ) -> None:
         """Initialize XKNX class."""
@@ -82,7 +80,7 @@ class XKNX:
             self, connection_config=connection_config or ConnectionConfig()
         )
         self.management = Management(self)
-        self.telegrams: asyncio.Queue[Telegram | None] = asyncio.Queue()
+        self.telegrams: _Queue[Telegram | None] = _Queue()
         self.telegram_queue = TelegramQueue(self)
         self.cemi_handler = CEMIHandler(self)
         self.state_updater = StateUpdater(self, default_tracker_option=state_updater)
@@ -90,12 +88,10 @@ class XKNX:
         self.group_address_dpt = GroupAddressDPT()
 
         self.current_address = IndividualAddress(0)
-        self.daemon_mode = daemon_mode
         self.multicast_group = multicast_group
         self.multicast_port = multicast_port
         self.rate_limit = rate_limit
-        self.sigint_received = asyncio.Event()
-        self.started = asyncio.Event()
+        self.started = anyio.Event()
         self.devices = Devices(started=self.started)
         self.version = VERSION
 
@@ -114,33 +110,23 @@ class XKNX:
                 connection_state_changed_cb
             )
 
-    def __del__(self) -> None:
-        """Destructor. Cleaning up if this was not done before."""
-        if self.started.is_set():
+    @anyio.asynccontextmanager
+    async def __asynccontextmanager__(self) -> AsyncGenerator[Self]:
+        """Run XKNX from context manager."""
+        with anyio.create_task_group() as self.tg:
             try:
-                loop = asyncio.get_event_loop()
-                loop.run_until_complete(self.stop())
-            except RuntimeError as exp:
-                logger.warning("Could not close loop, reason: %s", exp)
+                await self._start()
+                yield self
+                self.tg.cancel_scope.cancel()
+            finally:
+                self.tg = None
+                with anyio.move_on_after(2, shield=True):
+                    await self._stop()
 
-    async def __aenter__(self) -> XKNX:
-        """Start XKNX from context manager."""
-        await self.start()
         return self
 
-    async def __aexit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        traceback: TracebackType | None,
-    ) -> None:
-        """Stop XKNX from context manager."""
-        await self.stop()
-
-    async def start(self) -> None:
+    async def _start(self) -> None:
         """Start XKNX module. Connect to KNX/IP devices and start state updater."""
-        if self.knxip_interface.connection_config.threaded:
-            await self.connection_manager.register_loop()
         self.task_registry.start()
         logger.info(
             "XKNX v%s starting %s connection to KNX bus.",
@@ -152,14 +138,12 @@ class XKNX:
         self.state_updater.start()
         self.devices.async_start_device_tasks()
         self.started.set()
-        if self.daemon_mode:
-            await self.loop_until_sigint()
 
     async def join(self) -> None:
         """Wait until all telegrams were processed."""
         await self.telegrams.join()
 
-    async def stop(self) -> None:
+    async def _stop(self) -> None:
         """Stop XKNX module."""
         self.devices.async_remove_device_tasks()
         self.task_registry.stop()
@@ -167,22 +151,7 @@ class XKNX:
         await self.join()
         await self.telegram_queue.stop()
         await self.knxip_interface.stop()
-        self.started.clear()
-
-    async def loop_until_sigint(self) -> None:
-        """Loop until Crtl-C was pressed."""
-
-        def sigint_handler() -> None:
-            """End loop."""
-            self.sigint_received.set()
-
-        if platform == "win32":
-            logger.warning("Windows does not support signals")
-        else:
-            loop = asyncio.get_running_loop()
-            loop.add_signal_handler(signal.SIGINT, sigint_handler)
-        logger.warning("Press Ctrl+C to stop")
-        await self.sigint_received.wait()
+        self.started = anyio.Event()
 
     @staticmethod
     def setup_logging(log_directory: str) -> None:

@@ -6,7 +6,7 @@
 |-|-|
 |[Callback](./example_callback.py)|Example for running a callback when a devices state changed|
 |[Connection](./example_manual_connection.py)|Example for specifying connection parameters|
-|[Daemon](./example_daemon.py)|Example for daemon mode within XKNX|
+|[Daemon](./example_daemon.py)|Example for running XKNX as a daemon|
 |[Disconnect](./example_disconnect.py)|Example on how to disconnect/reset all available tunneling channels|
 |[Gateway scanner](./example_gatewayscanner.py)|Example for GatewayScanner|
 |[Secure Tunnel](./example_secure.py)|Example for connecting to a KNX IP Secure Tunnel|

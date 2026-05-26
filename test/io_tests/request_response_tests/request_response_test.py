@@ -1,6 +1,6 @@
 """Unit test for KNX/IP Disconnect Request/Response."""
 
-import asyncio
+import anyio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -55,9 +55,9 @@ class TestConnectResponse:
         udp_transport = UDPTransport(("192.168.1.1", 0), ("192.168.1.2", 1234))
         requ_resp = RequestResponse(udp_transport, KNXIPBody)
         requ_resp.response_received_event.wait = MagicMock(
-            side_effect=asyncio.CancelledError()
+            side_effect=anyio.get_cancelled_exc_class()()
         )
-        with pytest.raises(asyncio.CancelledError):
+        with pytest.raises(anyio.get_cancelled_exc_class()):
             await requ_resp.start()
         # Callback was removed again
         assert not udp_transport.callbacks

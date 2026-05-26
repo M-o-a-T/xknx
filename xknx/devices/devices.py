@@ -6,7 +6,7 @@ More or less an array with devices. Adds some search functionality to find devic
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import Iterator
 
 from xknx.telegram import Telegram
@@ -21,7 +21,7 @@ class Devices:
 
     __slots__ = ("__devices", "device_updated_cbs", "started")
 
-    def __init__(self, started: asyncio.Event) -> None:
+    def __init__(self, started: anyio.Event) -> None:
         """Initialize Devices class."""
         self.started = started  # xknx.started
         self.__devices: list[Device] = []

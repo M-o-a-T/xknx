@@ -1,6 +1,6 @@
 """Example for GatewayScanner."""
 
-import asyncio
+import anyio
 
 from xknx import XKNX
 from xknx.io import GatewayScanner
@@ -37,4 +37,4 @@ async def main() -> None:
         print("No Gateways found")
 
 
-asyncio.run(main())
+anyio.run(main)

@@ -11,12 +11,13 @@ Telegrams addressed to IndividualAddresses are not processed by this queue.
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import Awaitable, Callable
 from functools import partial
 import logging
 from typing import TYPE_CHECKING
 
+from xknx._queue import _Queue
 from xknx.exceptions import CommunicationError, XKNXException
 from xknx.telegram import AddressFilter, Telegram, TelegramDirection
 from xknx.telegram.address import GroupAddress, InternalGroupAddress
@@ -92,7 +93,7 @@ class TelegramQueue:
         self.telegram_received_cbs: list[TelegramQueue.Callback] = []
         self._data_secure_group_key_issue_cbs: list[TelegramCallbackType] = []
 
-        self.outgoing_queue: asyncio.Queue[Telegram | None] = asyncio.Queue()
+        self.outgoing_queue: _Queue[Telegram | None] = _Queue()
         self._consumer_task: Awaitable[tuple[None, None]] | None = None
         self._rate_limiter: asyncio.Task[None] | None = None
 
@@ -184,7 +185,7 @@ class TelegramQueue:
                 if self._rate_limiter is not None:
                     await self._rate_limiter
                 self._rate_limiter = asyncio.create_task(
-                    asyncio.sleep(1 / self.xknx.rate_limit)
+                    anyio.sleep(1 / self.xknx.rate_limit)
                 )
 
             try:

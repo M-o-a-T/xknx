@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import Callable
 from datetime import datetime
 from functools import partial
@@ -19,7 +19,6 @@ class ConnectionManager:
 
     __slots__ = (
         "_connection_state_changed_cbs",
-        "_main_loop",
         "_state",
         "cemi_count_incoming",
         "cemi_count_incoming_error",
@@ -33,9 +32,7 @@ class ConnectionManager:
 
     def __init__(self) -> None:
         """Initialize ConnectionState class."""
-        self._main_loop: asyncio.AbstractEventLoop | None = None
-
-        self.connected = asyncio.Event()
+        self.connected = anyio.Event()
         self._state = XknxConnectionState.DISCONNECTED
         self._connection_state_changed_cbs: list[ConnectionChangeCallbackType] = []
 
@@ -46,10 +43,6 @@ class ConnectionManager:
         self.undecoded_data_secure: int = 0
         self.connected_since: datetime | None = None
         self.connection_type: XknxConnectionType = XknxConnectionType.NOT_CONNECTED
-
-    async def register_loop(self) -> None:
-        """Register main loop to enable thread-safe `connection_state_changed` calls."""
-        self._main_loop = asyncio.get_running_loop()
 
     def register_connection_state_changed_cb(
         self, connection_state_changed_cb: ConnectionChangeCallbackType
@@ -68,19 +61,6 @@ class ConnectionManager:
             self._connection_state_changed_cbs.remove(connection_state_changed_cb)
 
     def connection_state_changed(
-        self,
-        state: XknxConnectionState,
-        connection_type: XknxConnectionType = XknxConnectionType.NOT_CONNECTED,
-    ) -> None:
-        """Run registered callbacks in main loop. Set internal state flag."""
-        if self._main_loop:
-            self._main_loop.call_soon_threadsafe(
-                self._connection_state_changed, state, connection_type
-            )
-        else:
-            self._connection_state_changed(state, connection_type)
-
-    def _connection_state_changed(
         self, state: XknxConnectionState, connection_type: XknxConnectionType
     ) -> None:
         """Run registered callbacks. Set internal state flag."""

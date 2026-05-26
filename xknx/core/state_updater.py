@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import Awaitable, Callable
 from enum import Enum
 import logging
@@ -278,5 +278,5 @@ class _StateTracker:
         #   on successful read the while loop gets canceled when the callback calls update_received()
         #   when no telegram was received it will try again endlessly
         while True:
-            await asyncio.sleep(self.update_interval)
+            await anyio.sleep(self.update_interval)
             await self._read_state()

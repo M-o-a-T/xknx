@@ -1,6 +1,6 @@
 """Example for Date and Time devices."""
 
-import asyncio
+import anyio
 
 from xknx import XKNX
 from xknx.devices import TimeDevice
@@ -8,11 +8,11 @@ from xknx.devices import TimeDevice
 
 async def main() -> None:
     """Connect to KNX/IP device and broadcast time."""
-    xknx = XKNX(daemon_mode=True)
+    xknx = XKNX()
     xknx.devices.async_add(TimeDevice(xknx, "TimeTest", group_address="1/2/3"))
     print("Sending time to KNX bus every hour")
-    await xknx.start()
-    await xknx.stop()
+    async with xknx:
+        await anyio.idle()
 
 
-asyncio.run(main())
+anyio.run(main)

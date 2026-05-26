@@ -6,7 +6,7 @@ Routing uses UDP Multicast to send and receive KNXnet/IP messages.
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 import logging
@@ -67,7 +67,7 @@ class _RoutingFlowControl:
         self._last_busy_frame_time: float = 0.0
         self._last_sent_routing_indication_time: float = 0.0
         self._loop = asyncio.get_running_loop()
-        self._ready = asyncio.Event()
+        self._ready = anyio.Event()
         self._ready.set()
         self._received_busy_frames: int = 0
         self._timer_task: asyncio.Task[None] | None = None
@@ -87,7 +87,7 @@ class _RoutingFlowControl:
         # simplified version - pause 20 ms after transmit a RoutingIndication
         elapsed = self._loop.time() - self._last_sent_routing_indication_time
         if elapsed < ROUTING_INDICATION_WAIT_TIME:
-            await asyncio.sleep(ROUTING_INDICATION_WAIT_TIME - elapsed)
+            await anyio.sleep(ROUTING_INDICATION_WAIT_TIME - elapsed)
 
         await self._ready.wait()
         yield
@@ -132,13 +132,13 @@ class _RoutingFlowControl:
             random.random() * self._received_busy_frames * BUSY_RANDOM_TIME_FACTOR
         )
         slowduration = self._received_busy_frames * BUSY_SLOWDURATION_TIME_FACTOR
-        await asyncio.sleep(self._wait_time_ms / 1000 + random_wait_extension)
+        await anyio.sleep(self._wait_time_ms / 1000 + random_wait_extension)
 
         self._ready.set()
         self._wait_start_time = None
-        await asyncio.sleep(slowduration)
+        await anyio.sleep(slowduration)
         while self._received_busy_frames > 0:
-            await asyncio.sleep(BUSY_DECREMENT_TIME)
+            await anyio.sleep(BUSY_DECREMENT_TIME)
             self._received_busy_frames -= 1
 
 

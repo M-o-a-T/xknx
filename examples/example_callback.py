@@ -1,6 +1,6 @@
 """Example for running a callback when a devices state changed."""
 
-import asyncio
+import anyio
 
 from xknx import XKNX
 from xknx.devices import Light
@@ -31,8 +31,8 @@ async def main() -> None:
     xknx.devices.async_add(light)
     # turn on light and listen for 10 seconds for changes
     await light.set_on()
-    await asyncio.sleep(10)
+    await anyio.sleep(10)
     await xknx.stop()
 
 
-asyncio.run(main())
+anyio.run(main)

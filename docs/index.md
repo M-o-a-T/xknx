@@ -38,7 +38,7 @@ pip install xknx
 ## [](#header-2)Hello World
 
 ```python
-import asyncio
+import anyio
 from xknx import XKNX
 from xknx.tools import group_value_write
 
@@ -51,7 +51,7 @@ async def main():
         # send a Telegram with an encoded value
         group_value_write(xknx, "1/2/4", 50, value_type="percent")
 
-asyncio.run(main())
+anyio.run(main)
 ```
 
 For more examples please check out the [examples page](https://github.com/XKNX/xknx/tree/main/examples)

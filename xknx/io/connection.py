@@ -50,7 +50,6 @@ class ConnectionConfig:
     * auto_reconnect: Auto reconnect to KNX/IP tunneling device if open connection was lost.
     * auto_reconnect_wait: Delay in seconds before attempting subsequent reconnects after an initial reconnect attempt fails.
     * scan_filter: For AUTOMATIC connection, limit scan with the given filter
-    * threaded: Run connection logic in separate thread to avoid concurrency issues in HA
     * secure_config: KNX Secure config to use
     """
 
@@ -69,7 +68,7 @@ class ConnectionConfig:
         auto_reconnect: bool = True,
         auto_reconnect_wait: int = 3,
         scan_filter: GatewayScanFilter | None = None,
-        threaded: bool = False,
+        threaded: bool = False,  # ignored
         secure_config: SecureConfig | None = None,
     ) -> None:
         """Initialize ConnectionConfig class."""
@@ -87,7 +86,6 @@ class ConnectionConfig:
         self.auto_reconnect = auto_reconnect
         self.auto_reconnect_wait = auto_reconnect_wait
         self.scan_filter = scan_filter or GatewayScanFilter()
-        self.threaded = threaded
         self.secure_config = secure_config
 
     def __eq__(self, other: object) -> bool:

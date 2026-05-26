@@ -1,6 +1,6 @@
 """Conftest for XKNX."""
 
-import asyncio
+import anyio
 import sys
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -12,7 +12,7 @@ from xknx import XKNX
 class EventLoopClockAdvancer:
     """Allow advancing of loop time."""
 
-    # thanks to @dermotduffy for his asyncio.sleep mock
+    # thanks to @dermotduffy for his anyio.sleep mock
     # https://github.com/dermotduffy/hyperion-py/blob/main/tests/client_test.py#L273
 
     __slots__ = ("_base_time", "loop", "offset")
@@ -33,7 +33,7 @@ class EventLoopClockAdvancer:
     async def _exhaust_callbacks(self) -> None:
         """Run the loop until all ready callbacks are executed."""
         while self.loop._ready:  # type: ignore[attr-defined] # noqa: ASYNC110
-            await asyncio.sleep(0)
+            await anyio.sleep(0)
 
     async def __call__(self, seconds: float) -> None:
         """Advance time by a given offset in seconds."""
@@ -45,7 +45,7 @@ class EventLoopClockAdvancer:
             self.offset += seconds
             # Once the clock is adjusted, new tasks may have just been
             # scheduled for running in the next pass through the event loop
-            await asyncio.sleep(0)
+            await anyio.sleep(0)
             await self._exhaust_callbacks()
 
 

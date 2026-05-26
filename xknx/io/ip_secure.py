@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-import asyncio
+import anyio
 from collections.abc import Callable
 import logging
 import random
@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import (
     X25519PublicKey,
 )
 
+from xknx._future import _Future
 from xknx.exceptions import (
     CommunicationError,
     CouldNotParseKNXIP,
@@ -40,7 +41,7 @@ from xknx.secure.security_primitives import (
     generate_ecdh_key_pair,
 )
 from xknx.secure.util import bytes_xor, sha256_hash
-from xknx.util import asyncio_timeout
+from xknx.util import anyio_timeout
 
 from .const import SESSION_KEEPALIVE_RATE, XKNX_SERIAL_NUMBER
 from .request_response import Authenticate, Session
@@ -358,7 +359,7 @@ class SecureSession(TCPTransport, _IPSecureTransportLayer):
 
     async def _session_keepalive(self) -> None:
         """Keep session alive."""
-        await asyncio.sleep(SESSION_KEEPALIVE_RATE)
+        await anyio.sleep(SESSION_KEEPALIVE_RATE)
         self.send(
             KNXIPFrame.init_from_body(
                 SessionStatus(status=SecureSessionStatusCode.STATUS_KEEPALIVE)
@@ -721,7 +722,7 @@ class SecureSequenceTimer:
     async def synchronize(self) -> None:
         """Synchronize timer with remote time keeper."""
         message_tag = random.randbytes(2)
-        waiter_fut: asyncio.Future[int] = self._loop.create_future()
+        waiter_fut: _Future[int] = _Future()
         self._expected_notify_handler = message_tag, waiter_fut
         self.send_timer_notify(message_tag=message_tag)
         try:
@@ -737,7 +738,7 @@ class SecureSequenceTimer:
                 "Timer synchronization not answered. Becoming time keeper."
             )
             self.timekeeper = True
-        except asyncio.CancelledError:
+        except anyio.get_cancelled_exc_class():
             return
         finally:
             self._expected_notify_handler = None

@@ -1,6 +1,6 @@
 """Unit test for telegram received callback."""
 
-import asyncio
+import anyio
 from unittest.mock import AsyncMock, MagicMock, Mock, call, patch
 
 import pytest
@@ -47,7 +47,7 @@ class TestTelegramQueue:
         await xknx.telegram_queue.stop()
         assert xknx.telegram_queue._consumer_task.done()
 
-    @patch("asyncio.sleep", new_callable=AsyncMock)
+    @patch("anyio.sleep", new_callable=AsyncMock)
     async def test_rate_limit(self, async_sleep_mock: AsyncMock) -> None:
         """Test rate limit."""
         xknx = XKNX(

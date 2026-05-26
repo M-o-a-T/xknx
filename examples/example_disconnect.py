@@ -1,6 +1,6 @@
 """Example on how to disconnect/reset all available tunneling channels."""
 
-import asyncio
+import anyio
 
 from xknx import XKNX
 from xknx.io import GatewayScanner
@@ -49,4 +49,4 @@ async def main() -> None:
                 print("Disconnected ", i)
 
 
-asyncio.run(main())
+anyio.run(main)

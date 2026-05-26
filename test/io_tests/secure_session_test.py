@@ -1,6 +1,6 @@
 """Test Secure Session."""
 
-import asyncio
+import anyio
 from unittest.mock import Mock, patch
 
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey

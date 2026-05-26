@@ -1,6 +1,6 @@
 """Test Secure Group."""
 
-import asyncio
+import anyio
 from unittest.mock import Mock, patch
 
 import pytest

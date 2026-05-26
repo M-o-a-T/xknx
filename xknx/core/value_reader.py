@@ -10,14 +10,14 @@ The module will
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 import logging
 from typing import TYPE_CHECKING
 
 from xknx.telegram import Telegram
 from xknx.telegram.address import GroupAddress, InternalGroupAddress
 from xknx.telegram.apci import GroupValueRead, GroupValueResponse, GroupValueWrite
-from xknx.util import asyncio_timeout
+from xknx.util import anyio_timeout
 
 if TYPE_CHECKING:
     from xknx.xknx import XKNX
@@ -45,7 +45,7 @@ class ValueReader:
         """Initialize ValueReader class."""
         self.xknx = xknx
         self.group_address: GroupAddress | InternalGroupAddress = group_address
-        self.response_received_event = asyncio.Event()
+        self.response_received_event = anyio.Event()
         self.timeout_in_seconds: float = timeout_in_seconds
         self.received_telegram: Telegram | None = None
 
@@ -70,7 +70,7 @@ class ValueReader:
         else:
             return self.received_telegram
         finally:
-            # cleanup to not leave callbacks (for asyncio.CancelledError)
+            # cleanup to not leave callbacks (for anyio.get_cancelled_exc_class())
             self.xknx.telegram_queue.unregister_telegram_received_cb(cb_obj)
 
         return None

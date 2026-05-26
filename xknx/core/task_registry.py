@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import Callable, Coroutine, Generator
 import logging
 from typing import TYPE_CHECKING, Any
@@ -82,7 +82,7 @@ class Task:
         """Start a task and handle options."""
         while True:
             if self.wait_before_start:
-                await asyncio.sleep(self.wait_before_start)
+                await anyio.sleep(self.wait_before_start)
             if self.wait_for_connection:
                 assert self.xknx is not None
                 if not self.xknx.connection_manager.connected.is_set():
@@ -98,7 +98,7 @@ class Task:
 
             if self.repeat_after is None:
                 break
-            await asyncio.sleep(self.repeat_after)
+            await anyio.sleep(self.repeat_after)
 
     def __await__(self) -> Generator[None, None, None]:
         """Wait for task to be finished."""

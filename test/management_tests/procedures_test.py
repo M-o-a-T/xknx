@@ -1,6 +1,6 @@
 """Test management procedures."""
 
-import asyncio
+import anyio
 from unittest.mock import AsyncMock, call
 
 import pytest
@@ -73,7 +73,7 @@ async def test_nm_individual_address_check_success() -> None:
     task = asyncio.create_task(
         procedures.nm_individual_address_check(xknx, individual_address)
     )
-    await asyncio.sleep(0)
+    await anyio.sleep(0)
     assert xknx.cemi_handler.send_telegram.call_args_list == [
         call(connect),
         call(device_desc_read),
@@ -111,7 +111,7 @@ async def test_nm_individual_address_check_refused() -> None:
     task = asyncio.create_task(
         procedures.nm_individual_address_check(xknx, individual_address)
     )
-    await asyncio.sleep(0)
+    await anyio.sleep(0)
     assert xknx.cemi_handler.send_telegram.call_args_list == [
         call(connect),
         call(device_desc_read),
@@ -148,7 +148,7 @@ async def test_nm_individual_address_read(time_travel: EventLoopClockAdvancer) -
         payload=apci.IndividualAddressResponse(),
     )
 
-    await asyncio.sleep(0)
+    await anyio.sleep(0)
     assert xknx.cemi_handler.send_telegram.call_args_list == [
         call(address_broadcast),
     ]
@@ -187,7 +187,7 @@ async def test_nm_individual_address_read_multiple() -> None:
         payload=apci.IndividualAddressResponse(),
     )
 
-    await asyncio.sleep(0)
+    await anyio.sleep(0)
     assert xknx.cemi_handler.send_telegram.call_args_list == [
         call(address_broadcast),
     ]

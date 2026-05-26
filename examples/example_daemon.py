@@ -1,6 +1,6 @@
 """Example for daemon mode within XKNX."""
 
-import asyncio
+import anyio
 
 from xknx import XKNX
 from xknx.devices import Device, Switch
@@ -13,11 +13,12 @@ def device_updated_cb(device: Device) -> None:
 
 async def main() -> None:
     """Connect to KNX/IP device and listen if a switch was updated via KNX bus."""
-    xknx = XKNX(device_updated_cb=device_updated_cb, daemon_mode=True)
+    xknx = XKNX(device_updated_cb=device_updated_cb)
     xknx.devices.async_add(Switch(xknx, name="TestOutlet", group_address="1/1/11"))
-    await xknx.start()
-    # Wait until Ctrl-C was pressed
-    await xknx.stop()
+    async with xknx:
+        await anyio.idle()
+
+        # Wait until Ctrl-C was pressed
 
 
-asyncio.run(main())
+anyio.run(main)

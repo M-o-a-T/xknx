@@ -29,7 +29,6 @@ xknx = XKNX(
     multicast_port=DEFAULT_MCAST_PORT,
     log_directory=None,
     state_updater=False,
-    daemon_mode=False,
     connection_config=ConnectionConfig()
 )
 ```
@@ -48,7 +47,6 @@ The constructor of the XKNX object takes several parameters:
 - `multicast_port` is the multicast port used for discovery - can be used to override the default multicast port (`3671`)
 - `log_directory` is the path to the log directory - when set to a valid directory we log to a dedicated file in this directory called `xknx.log`. The log files are rotated each night and will exist for 7 days. After that the oldest one will be deleted.
 - `state_updater` is used to set the default state-updating mechanism used by devices. `False` to  disable state-updating by default, `True` to use default 60 minutes expire-interval, a number between 2 to 1440 to configure expire-time or a string "expire 50", "every 90" for strict periodically update or "init" for update when a connection is established. Default: `False`.
-- if `daemon_mode` is set, start will only stop if Control-X is pressed. This function is useful for using XKNX as a daemon, e.g. for using the callback functions or using the internal action logic.
 - `connection_config` replaces a ConnectionConfig() that was read from a yaml config file.
 
 # [](#header-2)Connection configuration
@@ -99,7 +97,7 @@ Will disconnect from tunneling devices and stop the different queues.
 You can also use an asynchronous context manager instead of calling `xknx.start()` and `xknx.stop()`:
 
 ```python
-import asyncio
+import anyio
 
 async def main():
     async with XKNX() as xknx:
@@ -111,7 +109,7 @@ async def main():
 
         await switch.set_on()
 
-asyncio.run(main())
+anyio.run(main)
 ```
 
 # [](#header-2)Devices
@@ -138,7 +136,7 @@ await xknx.devices['TestSwitch'].set_off()
 A callback `telegram_received_cb` will be called for each KNX telegram received by the XKNX daemon. Example:
 
 ```python
-import asyncio
+import anyio
 from xknx import XKNX
 from xknx.telegram import Telegram
 
@@ -146,17 +144,16 @@ def telegram_received_cb(telegram: Telegram):
     print("Telegram received: {0}".format(telegram))
 
 async def main():
-    xknx = XKNX(telegram_received_cb=telegram_received_cb, daemon_mode=True)
-    await xknx.start()
-    await xknx.stop()
+    async with XKNX(telegram_received_cb=telegram_received_cb) as xknx:
+        await anyio.idle()
 
-asyncio.run(main())
+anyio.run(main)
 ```
 
 For all devices stored in the `devices` storage (see [above](#devices)) a callback for each update may be defined:
 
 ```python
-import asyncio
+import anyio
 from xknx import XKNX
 from xknx.devices import Device, Switch
 
@@ -166,21 +163,20 @@ def device_updated_cb(device: Device):
 
 
 async def main():
-    xknx = XKNX(device_updated_cb=device_updated_cb, daemon_mode=True)
-    switch = Switch(xknx,
-                    name='TestSwitch',
-                    group_address='1/1/11')
+    async with XKNX(device_updated_cb=device_updated_cb) as xknx:
+        switch = Switch(xknx,
+                        name='TestSwitch',
+                        group_address='1/1/11')
 
-    await xknx.start()
-    await xknx.stop()
+        await anyio.idle()
 
-asyncio.run(main())
+    anyio.run(main)
 ```
 
 A callback `connection_state_changed_cb` will be called every time the connection state to the gateway changes. Example:
 
 ```python
-import asyncio
+import anyio
 from xknx import XKNX
 from xknx.core import XknxConnectionState
 
@@ -190,9 +186,8 @@ def connection_state_changed_cb(state: XknxConnectionState):
 
 
 async def main():
-    xknx = XKNX(connection_state_changed_cb=connection_state_changed_cb, daemon_mode=True)
-    await xknx.start()
-    await xknx.stop()
+    async with XKNX(connection_state_changed_cb=connection_state_changed_cb) as xknx:
+        await anyio.idle()
 
-asyncio.run(main())
+anyio.run(main)
 ```

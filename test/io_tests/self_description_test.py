@@ -1,6 +1,6 @@
 """Unit test for KNX/IP Tunnelling Request/Response."""
 
-import asyncio
+import anyio
 from unittest.mock import Mock, patch
 
 from xknx.io.self_description import DescriptionQuery, request_description

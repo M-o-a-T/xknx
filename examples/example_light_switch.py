@@ -1,6 +1,6 @@
 """Example for switching a light on and off."""
 
-import asyncio
+import anyio
 
 from xknx import XKNX
 from xknx.devices import Light
@@ -14,9 +14,9 @@ async def main() -> None:
     xknx.devices.async_add(light)
 
     await light.set_on()
-    await asyncio.sleep(2)
+    await anyio.sleep(2)
     await light.set_off()
     await xknx.stop()
 
 
-asyncio.run(main())
+anyio.run(main)

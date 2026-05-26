@@ -6,7 +6,7 @@ The module is build upon asyncio stream socket functions.
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import Callable
 import logging
 

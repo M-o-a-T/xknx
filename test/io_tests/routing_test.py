@@ -1,6 +1,6 @@
 """Tests for KNX/IP routing connections."""
 
-import asyncio
+import anyio
 from unittest.mock import AsyncMock, Mock, call, patch
 
 from xknx import XKNX
@@ -64,11 +64,11 @@ class TestRouting:
         )
 
         routing.transport.data_received_callback(raw_ind, ("192.168.1.2", 3671))
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         assert send_knxipframe_mock.call_args_list == [
             call(response_frame),
         ]
-        await asyncio.sleep(0)  # await local L_Data.con
+        await anyio.sleep(0)  # await local L_Data.con
 
     @patch("logging.Logger.warning")
     async def test_routing_lost_message(self, logging_mock: Mock) -> None:
@@ -102,14 +102,14 @@ class TestFlowControl:
 
         # first send is called immediately
         task = asyncio.create_task(test_send())
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         assert mock.call_count == 1
         assert task.done()
         mock.reset_mock()
 
         # second send is throttled
         task = asyncio.create_task(test_send())
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         assert mock.call_count == 0
         await time_travel(ROUTING_INDICATION_WAIT_TIME / 4)
         assert not task.done()
@@ -121,7 +121,7 @@ class TestFlowControl:
         # later send is called immediately
         await time_travel(ROUTING_INDICATION_WAIT_TIME)
         task = asyncio.create_task(test_send())
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         assert mock.call_count == 1
         assert task.done()
         mock.reset_mock()
@@ -144,7 +144,7 @@ class TestFlowControl:
 
         flow_control.handle_routing_busy(test_busy)
         task = asyncio.create_task(test_send())
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         assert mock.call_count == 0
         await time_travel(test_wait_time_ms / 1000)
         assert mock.call_count == 1

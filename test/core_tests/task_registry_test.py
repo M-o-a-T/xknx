@@ -1,6 +1,6 @@
 """Unit test for task registry."""
 
-import asyncio
+import anyio
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -65,7 +65,7 @@ class TestTaskRegistry:
 
         async def callback() -> None:
             """Reset tasks."""
-            await asyncio.sleep(1)
+            await anyio.sleep(1)
             raise AssertionError("Task should have been cancelled")
 
         task = Task(
@@ -99,9 +99,9 @@ class TestTaskRegistry:
             nonlocal test
             try:
                 while True:
-                    await asyncio.sleep(100)
+                    await anyio.sleep(100)
                     test += 1
-            except asyncio.CancelledError:
+            except anyio.get_cancelled_exc_class():
                 test -= 1
 
         task = Task(
@@ -118,7 +118,7 @@ class TestTaskRegistry:
         xknx.connection_manager.connection_state_changed(
             XknxConnectionState.DISCONNECTED
         )
-        await asyncio.sleep(0)  # iterate loop to cancel task
+        await anyio.sleep(0)  # iterate loop to cancel task
         assert task._task is None
         assert test == 0
 
@@ -133,7 +133,7 @@ class TestTaskRegistry:
         xknx.task_registry.stop()
         assert len(xknx.task_registry.tasks) == 0
         assert task._task is None
-        await asyncio.sleep(0)  # iterate loop to cancel task
+        await anyio.sleep(0)  # iterate loop to cancel task
         assert test == 0
         assert len(xknx.connection_manager._connection_state_changed_cbs) == 0
 
@@ -190,13 +190,13 @@ class TestTaskRegistry:
         xknx.task_registry.start_task(task)
 
         # Task should not be called immediately when not connected
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         assert mock.call_count == 0
         assert not task.done()
 
         # Task should be called after connection is established
         xknx.connection_manager.connection_state_changed(XknxConnectionState.CONNECTED)
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         assert mock.call_count == 1
         assert task.done()
 
@@ -213,7 +213,7 @@ class TestTaskRegistry:
         )
         xknx.task_registry.start_task(task)
 
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         assert mock.call_count == 1
         assert not task.done()
 
@@ -226,7 +226,7 @@ class TestTaskRegistry:
         assert not task.done()
 
         task.cancel()
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         assert task.done()
 
     async def test_wait_before_start_no_connection_with_restart(
@@ -248,18 +248,18 @@ class TestTaskRegistry:
         xknx.task_registry.start_task(task)
 
         await time_travel(wait_time)
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         assert mock.call_count == 0
         assert task.done()
 
         # restarted when connection is reestablished - wait_before_start should apply again
         xknx.connection_manager.connection_state_changed(XknxConnectionState.CONNECTED)
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         assert not task.done()
         assert mock.call_count == 0
 
         await time_travel(wait_time)
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         assert mock.call_count == 1
         assert task.done()
 
@@ -279,7 +279,7 @@ class TestTaskRegistry:
 
         async def callback() -> None:
             """Do nothing."""
-            await asyncio.sleep(test_time)
+            await anyio.sleep(test_time)
 
         xknx = XKNX()
         xknx.task_registry.background(callback())

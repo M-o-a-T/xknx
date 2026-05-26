@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 import getopt  # pylint: disable=deprecated-module
 import sys
 from typing import TYPE_CHECKING
@@ -65,11 +65,8 @@ async def monitor(
     address_filters: list[AddressFilter] | None,
     knx_project: KNXProject | None = None,
 ) -> None:
-    """Set telegram_received_cb within XKNX and connect to KNX/IP device in daemon mode."""
-    xknx = XKNX(
-        connection_config=ConnectionConfig(individual_address=ia),
-        daemon_mode=True,
-    )
+    """Set telegram_received_cb within XKNX and connect to KNX/IP device."""
+    xknx = XKNX(connection_config=ConnectionConfig(individual_address=ia))
 
     if knx_project is not None:
         dpt_dict = {
@@ -106,8 +103,8 @@ async def monitor(
     xknx.telegram_queue.register_telegram_received_cb(
         telegram_received_cb, address_filters
     )
-    await xknx.start()
-    await xknx.stop()
+    async with xknx:
+        await anyio.idle()
 
 
 async def main(argv: list[str]) -> None:

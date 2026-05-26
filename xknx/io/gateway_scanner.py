@@ -7,12 +7,13 @@ SearchRequest and SearchRequestExtended frames.
 
 from __future__ import annotations
 
-import asyncio
+import anyio
 from collections.abc import AsyncGenerator
 from functools import partial
 import logging
 from typing import TYPE_CHECKING
 
+from xknx._queue import _Queue
 from xknx.exceptions import XKNXException
 from xknx.io import util
 from xknx.knxip import (
@@ -36,7 +37,7 @@ from xknx.knxip.dib import (
     TunnelingSlotStatus,
 )
 from xknx.telegram import IndividualAddress
-from xknx.util import asyncio_timeout
+from xknx.util import anyio_timeout
 
 from .transport import UDPTransport
 
@@ -214,7 +215,7 @@ class GatewayScanner:
         self.stop_on_found = stop_on_found
         self.scan_filter = scan_filter or GatewayScanFilter()
         self.found_gateways: dict[HPAI, GatewayDescriptor] = {}
-        self._response_received_event = asyncio.Event()
+        self._response_received_event = anyio.Event()
 
     async def scan(self) -> list[GatewayDescriptor]:
         """Scan and return a list of GatewayDescriptors on success."""
@@ -223,7 +224,7 @@ class GatewayScanner:
 
     async def async_scan(self) -> AsyncGenerator[GatewayDescriptor, None]:
         """Search and yield found gateways."""
-        queue: asyncio.Queue[GatewayDescriptor | None] = asyncio.Queue()
+        queue: _Queue[GatewayDescriptor | None] = _Queue()
         scan_task = asyncio.create_task(self._scan(queue=queue))
         try:
             while True:
@@ -238,7 +239,7 @@ class GatewayScanner:
             await scan_task  # to bubble up exceptions
 
     async def _scan(
-        self, queue: asyncio.Queue[GatewayDescriptor | None] | None = None
+        self, queue: _Queue[GatewayDescriptor | None] | None = None
     ) -> None:
         """Scan for gateways."""
         _local_ip = self.local_ip or await util.get_default_local_ip(
@@ -269,7 +270,7 @@ class GatewayScanner:
                 await self._response_received_event.wait()
         except asyncio.TimeoutError:
             pass
-        except asyncio.CancelledError:
+        except anyio.get_cancelled_exc_class():
             pass
         finally:
             udp_transport.stop()
@@ -306,7 +307,7 @@ class GatewayScanner:
         source: HPAI,
         udp_transport: UDPTransport,
         interface: str = "",
-        queue: asyncio.Queue[GatewayDescriptor | None] | None = None,
+        queue: _Queue[GatewayDescriptor | None] | None = None,
     ) -> None:
         """Verify and handle knxipframe. Callback from internal udp_transport."""
         if not isinstance(knx_ip_frame.body, SearchResponse | SearchResponseExtended):

@@ -16,7 +16,7 @@ Please join XKNX on Discord (https://discord.gg/EuAQDXU) and chat with JohanElmi
 specific questions.
 """
 
-import asyncio
+import anyio
 import re
 import sys
 
@@ -135,7 +135,7 @@ async def main() -> None:
     Then everything else happens in the device_updated-function above as it is triggered when we receive data.
     """
     # Connect to KNX/IP device and listen if a switch was updated via KNX bus.
-    xknx = XKNX(device_updated_cb=device_updated_cb, daemon_mode=True)
+    xknx = XKNX(device_updated_cb=device_updated_cb)
 
     # The KNX addresses to monitor are defined below, but is normally placed in an external
     #  file that is loaded in on start.
@@ -219,15 +219,17 @@ async def main() -> None:
         xknx, "EL-T-O_Frequency", group_address_state="5/6/53", value_type="frequency"
     )
 
+    # TODO use a context manager!
     mqttc.connect(BROKER_ADDRESS, 8883, 60)
     mqttc.loop_start()
 
     # Wait until Ctrl-C was pressed
-    await xknx.start()
+    try:
+        async with xknx:
+            await anyio.idle()
+    finally:
+        await mqttc.loop_stop()
+        await mqttc.disconnect()
 
-    await xknx.stop()
-    await mqttc.loop_stop()
-    await mqttc.disconnect()
 
-
-asyncio.run(main())
+anyio.run(main)

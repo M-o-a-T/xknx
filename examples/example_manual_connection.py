@@ -1,6 +1,6 @@
 """Example for connecting to a specific KNX interface."""
 
-import asyncio
+import anyio
 import logging
 import time
 
@@ -29,4 +29,4 @@ async def main() -> None:
         print(f"Value: {result} - took {(time.time() - start_time):0.3f} seconds")
 
 
-asyncio.run(main())
+anyio.run(main)

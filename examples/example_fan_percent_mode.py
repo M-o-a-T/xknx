@@ -1,6 +1,6 @@
 """Example for Fan device."""
 
-import asyncio
+import anyio
 
 from xknx import XKNX
 from xknx.devices import Fan
@@ -26,7 +26,7 @@ async def main() -> None:
     # Set fan speed to different levels
     for speed in [0, 33, 66, 100]:
         await fan.set_speed(speed)
-        await asyncio.sleep(1)
+        await anyio.sleep(1)
 
     # Turn off the fan
     await fan.turn_off()
@@ -34,4 +34,4 @@ async def main() -> None:
     await xknx.stop()
 
 
-asyncio.run(main())
+anyio.run(main)

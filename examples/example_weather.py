@@ -1,6 +1,6 @@
 """Example for Weather device. See docs/weather.md for a detailed explanation."""
 
-import asyncio
+import anyio
 import logging
 
 from xknx import XKNX
@@ -36,4 +36,4 @@ async def main() -> None:
     await xknx.stop()
 
 
-asyncio.run(main())
+anyio.run(main)

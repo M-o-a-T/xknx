@@ -1,6 +1,6 @@
 """Example for setting different colors on a RGBW remote value."""
 
-import asyncio
+import anyio
 
 from xknx import XKNX
 from xknx.dpt import RGBWColor
@@ -20,31 +20,31 @@ async def main() -> None:
     )
 
     rgbw.set(RGBWColor(255, 255, 255, 0))  # cold-white
-    await asyncio.sleep(1)
+    await anyio.sleep(1)
     rgbw.set(RGBWColor(0, 0, 0, 255))  # warm-white
-    await asyncio.sleep(1)
+    await anyio.sleep(1)
     rgbw.set(RGBWColor(0, 0, 0, 0))  # off
-    await asyncio.sleep(1)
+    await anyio.sleep(1)
 
     rgbw.set(RGBWColor(255, 0, 0, 0))  # red
-    await asyncio.sleep(1)
+    await anyio.sleep(1)
     rgbw.set(RGBWColor(0, 255, 0, 0))  # green
-    await asyncio.sleep(1)
+    await anyio.sleep(1)
     rgbw.set(RGBWColor(0, 0, 255, 0))  # blue
-    await asyncio.sleep(1)
+    await anyio.sleep(1)
     rgbw.set(RGBWColor(0, 0, 0, 0))  # off
-    await asyncio.sleep(1)
+    await anyio.sleep(1)
 
     rgbw.set(RGBWColor(255, 255, 0, 0))
-    await asyncio.sleep(1)
+    await anyio.sleep(1)
     rgbw.set(RGBWColor(0, 255, 255, 0))
-    await asyncio.sleep(1)
+    await anyio.sleep(1)
     rgbw.set(RGBWColor(255, 0, 255, 0))
-    await asyncio.sleep(1)
+    await anyio.sleep(1)
     rgbw.set(RGBWColor(0, 0, 0, 0))  # off
-    await asyncio.sleep(1)
+    await anyio.sleep(1)
 
     await xknx.stop()
 
 
-asyncio.run(main())
+anyio.run(main)

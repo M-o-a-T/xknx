@@ -1,6 +1,6 @@
 """Unit test for KNX/IP gateway scanner."""
 
-import asyncio
+import anyio
 from typing import Any
 from unittest.mock import Mock, create_autospec, patch
 

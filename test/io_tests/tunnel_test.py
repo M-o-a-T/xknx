@@ -1,6 +1,6 @@
 """Test for KNX/IP Tunnelling connections."""
 
-import asyncio
+import anyio
 from copy import deepcopy
 from unittest.mock import AsyncMock, MagicMock, Mock, call, patch
 
@@ -85,7 +85,7 @@ class TestUDPTunnel:
         self.tunnel.expected_sequence_number = 0x21
 
         self.tunnel.transport.data_received_callback(raw, ("192.168.1.2", 3671))
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         self.cemi_received_mock.assert_called_once_with(raw_cemi)
         send_ack_mock.assert_called_once_with(raw[7], raw[8])
 
@@ -116,7 +116,7 @@ class TestUDPTunnel:
         )
 
         self.tunnel.transport.data_received_callback(raw_ind, ("192.168.1.2", 3671))
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         response_cemi = CEMIFrame(
             code=CEMIMessageCode.L_DATA_REQ,
             data=CEMILData.init_from_telegram(
@@ -426,7 +426,7 @@ class TestUDPTunnel:
 
         assert mock_transport_stop.call_count == 0
         # reconnect task will start next loop iteration
-        await asyncio.sleep(0)
+        await anyio.sleep(0)
         # once for initial stop before reconnect and once after first
         # reconnect attempt fails due to CommunicationError
         assert mock_transport_stop.call_count == 2

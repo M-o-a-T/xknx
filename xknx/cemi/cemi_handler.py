@@ -76,7 +76,7 @@ class CEMIHandler:
         else:
             telegram.data_secure = False
 
-        self._l_data_confirmation_event.clear()
+        self._l_data_confirmation_event = anyio.Event()
         try:
             await self.xknx.knxip_interface.send_cemi(cemi)
         except (ConversionError, CommunicationError) as ex:
@@ -85,9 +85,9 @@ class CEMIHandler:
             raise ex
 
         try:
-            async with asyncio_timeout(REQUEST_TO_CONFIRMATION_TIMEOUT):
+            async with anyio_timeout(REQUEST_TO_CONFIRMATION_TIMEOUT):
                 await self._l_data_confirmation_event.wait()
-        except asyncio.TimeoutError:
+        except TimeoutError:
             self.xknx.connection_manager.cemi_count_outgoing_error += 1
             raise ConfirmationError(
                 f"L_DATA_CON Data Link Layer confirmation timed out for {cemi}"

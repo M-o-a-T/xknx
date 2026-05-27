@@ -172,13 +172,13 @@ class BroadcastContext:
     ) -> AsyncGenerator[Telegram, None]:
         """Receive telegrams from the broadcast context."""
         try:
-            async with asyncio_timeout(timeout):
+            async with anyio_timeout(timeout):
                 while True:
                     try:
                         yield await self.queue.get()
                     except GeneratorExit:
                         return
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return
 
 
@@ -213,8 +213,8 @@ class P2PConnection:
 
         self._last_response_time: float = 0
 
-        self._ack_waiter: _Future[TAck | TNak] | None = None
-        self._response_waiter: _Future[Telegram] = _Future()
+        self._ack_waiter: _Future | None = None
+        self._response_waiter: _Future = _Future()
 
     @staticmethod
     def _sequence_number_generator() -> Generator[int, None, None]:
@@ -314,7 +314,7 @@ class P2PConnection:
             raise ManagementConnectionRefused(
                 "Management connection disconnected by the peer."
             )
-        self._ack_waiter = asyncio.get_event_loop().create_future()
+        self._ack_waiter = _Future()
         seq_num = next(self.sequence_number)
         telegram = Telegram(
             destination_address=self.address,
@@ -324,20 +324,19 @@ class P2PConnection:
         )
         try:
             await self.xknx.cemi_handler.send_telegram(telegram)
-            async with asyncio_timeout(MANAGAMENT_ACK_TIMEOUT):
+            async with anyio_timeout(MANAGAMENT_ACK_TIMEOUT):
                 ack = await self._ack_waiter
-        except asyncio.TimeoutError:
+        except TimeoutError:
             logger.info(
                 "%s: timeout while waiting for ACK. Resending Telegram.", self.address
             )
             # resend once after 3 seconds without ACK
-            # on timeout the Future is cancelled so create a new
-            self._ack_waiter = asyncio.get_event_loop().create_future()
+            self._ack_waiter = _Future()
             await self.xknx.cemi_handler.send_telegram(telegram)
             try:
-                async with asyncio_timeout(MANAGAMENT_ACK_TIMEOUT):
+                async with anyio_timeout(MANAGAMENT_ACK_TIMEOUT):
                     ack = await self._ack_waiter
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 raise ManagementConnectionTimeout(
                     "No ACK received for repeated telegram."
                 ) from None
@@ -362,9 +361,9 @@ class P2PConnection:
     async def _receive(self, expected_payload: type[APCI] | None) -> Telegram:
         """Wait for a telegram from the KNX device."""
         try:
-            async with asyncio_timeout(MANAGAMENT_CONNECTION_TIMEOUT):
+            async with anyio_timeout(MANAGAMENT_CONNECTION_TIMEOUT):
                 telegram = await self._response_waiter
-        except asyncio.TimeoutError:
+        except TimeoutError:
             raise ManagementConnectionTimeout(
                 f"Timeout while waiting for {expected_payload}"
             ) from None

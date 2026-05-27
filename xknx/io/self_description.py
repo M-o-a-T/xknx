@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
-import anyio
 import logging
+from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Final
+
+import anyio
 
 from xknx.exceptions import CommunicationError, XKNXException
 from xknx.io import util
@@ -27,6 +28,7 @@ from .transport import UDPTransport
 
 if TYPE_CHECKING:
     from xknx.io.transport import KNXIPTransport
+    from xknx.xknx import XKNX
 
 logger = logging.getLogger("xknx.log")
 
@@ -34,6 +36,7 @@ DESCRIPTION_TIMEOUT: Final = 2
 
 
 async def request_description(
+    xknx: XKNX,
     gateway_ip: str,
     gateway_port: int = DEFAULT_MCAST_PORT,
     local_ip: str | None = None,
@@ -57,6 +60,7 @@ async def request_description(
         raise CommunicationError("Invalid address") from err
 
     transport = UDPTransport(
+        xknx=xknx,
         local_addr=(local_ip, local_port),
         remote_addr=(gateway_ip, gateway_port),
         multicast=False,
@@ -67,7 +71,7 @@ async def request_description(
         raise CommunicationError(
             "Could not setup socket to request gateway info"
         ) from err
-    else:
+    try:
         local_hpai: HPAI
         if route_back:
             local_hpai = HPAI()
@@ -98,11 +102,11 @@ async def request_description(
                 )
         return gateway
     finally:
-        transport.stop()
+        await transport.aclose()
 
 
 class _SelfDescriptionQuery(ABC):
-    """Base class for handling descriptions request-response cycles."""
+    """Base class for handling description request-response cycles."""
 
     expected_response_class: type[DescriptionResponse] | type[SearchResponseExtended]
 
@@ -116,45 +120,39 @@ class _SelfDescriptionQuery(ABC):
         self.local_hpai = local_hpai
 
         self.gateway_descriptor: GatewayDescriptor | None = None
-        self.response_received_event = anyio.Event()
 
     @abstractmethod
     def create_knxipframe(self) -> KNXIPFrame:
         """Create KNX/IP Frame object to be sent to device."""
 
     async def start(self) -> None:
-        """Start. Send request and wait for an answer."""
-        callb = self.transport.register_callback(
-            self.response_rec_callback, [self.expected_response_class.SERVICE_TYPE]
-        )
+        """Send request and wait for an answer."""
         frame = self.create_knxipframe()
         try:
-            self.transport.send(frame)
-            async with asyncio_timeout(DESCRIPTION_TIMEOUT):
-                await self.response_received_event.wait()
-        except asyncio.TimeoutError:
-            logger.debug(
-                "Error: KNX bus did not respond in time (%s secs) to request of type '%s'",
-                DESCRIPTION_TIMEOUT,
-                self.__class__.__name__,
-            )
+            async with self.transport.filter(
+                [self.expected_response_class.SERVICE_TYPE]
+            ) as stream:
+                await self.transport.send(frame)
+                try:
+                    async with anyio_timeout(DESCRIPTION_TIMEOUT):
+                        knxipframe, _source = await stream.receive()
+                        self._handle_response(knxipframe)
+                except TimeoutError:
+                    logger.debug(
+                        "Error: KNX bus did not respond in time (%s secs) to request of type '%s'",
+                        DESCRIPTION_TIMEOUT,
+                        self.__class__.__name__,
+                    )
         except CommunicationError as err:
             logger.warning("Sending %s failed: %s", frame.body.__class__.__name__, err)
-        finally:
-            # cleanup to not leave callbacks (for anyio.get_cancelled_exc_class())
-            self.transport.unregister_callback(callb)
 
-    def response_rec_callback(
-        self, knxipframe: KNXIPFrame, source: HPAI, _: KNXIPTransport
-    ) -> None:
-        """Verify and handle knxipframe. Callback from internal transport."""
+    def _handle_response(self, knxipframe: KNXIPFrame) -> None:
+        """Verify and handle a received frame."""
         if not isinstance(knxipframe.body, self.expected_response_class):
             logger.warning(
                 "Wrong knxipframe for %s: %s", self.__class__.__name__, knxipframe
             )
             return
-        self.response_received_event.set()
-        # Set gateway descriptor attribute
         gateway = GatewayDescriptor(
             ip_addr=self.transport.remote_addr[0],
             port=self.transport.remote_addr[1],
@@ -176,10 +174,9 @@ class DescriptionQuery(_SelfDescriptionQuery):
 
 
 class SearchExtendedQuery(_SelfDescriptionQuery):
-    """
-    Class to send a SearchRequestExtended and wait for SearchResponseExtended to a single device.
+    """Send a SearchRequestExtended and wait for a single SearchResponseExtended.
 
-    Does only work with UDP transports.
+    UDP only.
     """
 
     expected_response_class = SearchResponseExtended

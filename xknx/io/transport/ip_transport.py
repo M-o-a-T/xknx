@@ -1,77 +1,125 @@
 """
 Abstract base for a specific IP transports (TCP or UDP).
 
-* It starts and stops a socket
-* It handles callbacks for incoming frame service types
+Frames received from the wire are dispatched to consumers via the
+:meth:`KNXIPTransport.filter` async context manager which yields a memory
+object receive stream. This replaces the callback-driven design of the
+previous asyncio Protocol/Transport-based implementation.
 """
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
-import anyio
-from collections.abc import Callable
 import logging
-from typing import cast
+from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator, Iterable
+from contextlib import asynccontextmanager
+from typing import TYPE_CHECKING
+
+import anyio
+from anyio.streams.memory import (
+    MemoryObjectReceiveStream,
+    MemoryObjectSendStream,
+)
 
 from xknx.exceptions import CommunicationError
 from xknx.knxip import HPAI, KNXIPFrame, KNXIPServiceType
 
-TransportCallbackType = Callable[[KNXIPFrame, HPAI, "KNXIPTransport"], None]
+if TYPE_CHECKING:
+    from xknx.xknx import XKNX
 
 knx_logger = logging.getLogger("xknx.knx")
 
 
+#: Item produced by :meth:`KNXIPTransport.filter` streams.
+FrameItem = tuple[KNXIPFrame, HPAI]
+
+
 class KNXIPTransport(ABC):
-    """Abstract base class for KNX/IP transports."""
+    """Abstract base class for KNX/IP transports.
 
-    __slots__ = ("callbacks", "local_hpai", "remote_addr", "transport")
+    Lifecycle:
 
-    callbacks: list[KNXIPTransport.Callback]
+    * :meth:`connect` opens the underlying socket and spawns a reader task in
+      :attr:`xknx.tg <xknx.XKNX.tg>`.
+    * :meth:`stop` (synchronous, idempotent) shuts the socket down so the
+      reader task can exit. Callers may also ``await aclose()`` for a graceful
+      shutdown.
+
+    Receiving frames:
+
+    * ``async with transport.filter([service_types]) as stream:`` yields a
+      :class:`~anyio.streams.memory.MemoryObjectReceiveStream` that emits
+      ``(frame, source)`` tuples matching the requested service types. Passing
+      ``None`` matches every frame.
+    """
+
+    __slots__ = (
+        "_closed",
+        "_filters",
+        "local_hpai",
+        "remote_addr",
+        "xknx",
+    )
+
     local_hpai: HPAI
-    remote_addr: tuple[str, int]
-    transport: asyncio.BaseTransport | None
 
-    class Callback:
-        """Callback class for handling callbacks for different 'KNX service types' of received packets."""
+    def __init__(self, xknx: XKNX) -> None:
+        self.xknx = xknx
+        self.remote_addr: tuple[str, int]
+        self._filters: list[
+            tuple[set[KNXIPServiceType] | None, MemoryObjectSendStream[FrameItem]]
+        ] = []
+        self._closed = False
 
-        __slots__ = ("callback", "service_types")
+    # ------------------------------------------------------------------
+    # frame dispatch / filtering
+    # ------------------------------------------------------------------
 
-        def __init__(
-            self,
-            callback: TransportCallbackType,
-            service_types: list[KNXIPServiceType] | None = None,
-        ) -> None:
-            """Initialize Callback class."""
-            self.callback = callback
-            self.service_types = service_types or []
-
-        def has_service(self, service_type: KNXIPServiceType) -> bool:
-            """Test if callback is listening for given service type."""
-            return not self.service_types or service_type in self.service_types
-
-    def register_callback(
+    @asynccontextmanager
+    async def filter(
         self,
-        callback: TransportCallbackType,
-        service_types: list[KNXIPServiceType] | None = None,
-    ) -> KNXIPTransport.Callback:
-        """Register callback."""
-        if service_types is None:
-            service_types = []
+        service_types: Iterable[KNXIPServiceType] | None = None,
+        max_buffer_size: int = 32,
+    ) -> AsyncIterator[MemoryObjectReceiveStream[FrameItem]]:
+        """Yield a receive stream for incoming KNX/IP frames.
 
-        callb = KNXIPTransport.Callback(callback, service_types)
-        self.callbacks.append(callb)
-        return callb
+        :param service_types: iterable of accepted service types or ``None``
+            to receive every dispatched frame.
+        :param max_buffer_size: capacity of the underlying memory stream.
+        """
+        send_stream, receive_stream = anyio.create_memory_object_stream[FrameItem](
+            max_buffer_size
+        )
+        entry: tuple[
+            set[KNXIPServiceType] | None, MemoryObjectSendStream[FrameItem]
+        ] = (set(service_types) if service_types is not None else None, send_stream)
+        self._filters.append(entry)
+        try:
+            async with receive_stream:
+                yield receive_stream
+        finally:
+            try:
+                self._filters.remove(entry)
+            except ValueError:
+                pass
+            send_stream.close()
 
-    def unregister_callback(self, callb: KNXIPTransport.Callback) -> None:
-        """Unregister callback."""
-        self.callbacks.remove(callb)
-
-    def handle_knxipframe(self, knxipframe: KNXIPFrame, source: HPAI) -> None:
-        """Handle KNXIP Frame and call all callbacks matching the service type ident."""
+    def _dispatch_frame(self, knxipframe: KNXIPFrame, source: HPAI) -> None:
+        """Push ``knxipframe``/``source`` into all matching filter streams."""
         handled = False
-        for callback in self.callbacks:
-            if callback.has_service(knxipframe.header.service_type_ident):
-                callback.callback(knxipframe, source, self)
+        for service_set, send_stream in list(self._filters):
+            if (
+                service_set is None
+                or knxipframe.header.service_type_ident in service_set
+            ):
+                try:
+                    send_stream.send_nowait((knxipframe, source))
+                except anyio.WouldBlock:
+                    knx_logger.warning(
+                        "Filter buffer full, dropping frame: %s", knxipframe
+                    )
+                except (anyio.BrokenResourceError, anyio.ClosedResourceError):
+                    pass
                 handled = True
         if not handled:
             knx_logger.debug(
@@ -80,32 +128,47 @@ class KNXIPTransport(ABC):
                 source,
             )
 
+    # ------------------------------------------------------------------
+    # lifecycle / abstract API
+    # ------------------------------------------------------------------
+
     @abstractmethod
     async def connect(self) -> None:
-        """Connect transport."""
+        """Connect the transport and start its reader task."""
 
     @abstractmethod
-    def send(self, knxipframe: KNXIPFrame, addr: tuple[str, int] | None = None) -> None:
-        """Send KNXIPFrame via transport."""
+    async def send(
+        self, knxipframe: KNXIPFrame, addr: tuple[str, int] | None = None
+    ) -> None:
+        """Send a KNX/IP frame."""
 
+    @abstractmethod
     def getsockname(self) -> tuple[str, int]:
-        """Return socket IP and port."""
-        if self.transport is None:
-            raise CommunicationError(
-                "No transport defined. Socket information not resolveable"
-            )
-        return cast(tuple[str, int], self.transport.get_extra_info("sockname"))
+        """Return the locally-bound socket address."""
 
     def getremote(self) -> str | None:
-        """Return peername."""
-        return (
-            self.transport.get_extra_info("peername")
-            if self.transport is not None
-            else None
-        )
+        """Return a textual representation of the remote endpoint, if any."""
+        try:
+            return f"{self.remote_addr[0]}:{self.remote_addr[1]}"
+        except AttributeError:
+            return None
 
     def stop(self) -> None:
-        """Stop socket."""
-        if self.transport is not None:
-            self.transport.close()
-            self.transport = None
+        """Close the socket synchronously. Idempotent."""
+        # subclasses override; keep the base no-op for compatibility.
+        self._closed = True
+
+    async def aclose(self) -> None:
+        """Asynchronously close the transport."""
+        self.stop()
+
+    @property
+    def closed(self) -> bool:
+        """Return ``True`` once :meth:`stop` was called."""
+        return self._closed
+
+    # Compatibility: a couple of call sites use ``transport.transport`` as a
+    # truthiness check meaning "is the underlying socket still alive?".
+    @property
+    def transport(self) -> object | None:  # pragma: no cover - thin shim
+        return None if self._closed else self

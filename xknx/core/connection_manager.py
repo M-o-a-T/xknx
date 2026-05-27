@@ -61,7 +61,9 @@ class ConnectionManager:
             self._connection_state_changed_cbs.remove(connection_state_changed_cb)
 
     def connection_state_changed(
-        self, state: XknxConnectionState, connection_type: XknxConnectionType
+        self,
+        state: XknxConnectionState,
+        connection_type: XknxConnectionType = XknxConnectionType.NOT_CONNECTED,
     ) -> None:
         """Run registered callbacks. Set internal state flag."""
         if self._state == state:
@@ -73,7 +75,8 @@ class ConnectionManager:
             self.connected.set()
             self._reset_counters()
         else:
-            self.connected.clear()
+            # anyio events have no ``clear()`` - replace with a fresh one.
+            self.connected = anyio.Event()
             self.connected_since = None
 
         for connection_state_change_cb in self._connection_state_changed_cbs:

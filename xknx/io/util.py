@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-import anyio
 import ipaddress
 import logging
 import socket
 from typing import cast
 
+import anyio
+import anyio.abc
+import anyio.to_thread
 import ifaddr
 
 from xknx.exceptions import XKNXException
@@ -19,20 +21,25 @@ logger = logging.getLogger("xknx.log")
 
 async def get_default_local_ip(remote_ip: str = DEFAULT_MCAST_GRP) -> str | None:
     """Return the local ip used for communication with remote_ip."""
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.setblocking(False)  # must be non-blocking for async
-        loop = asyncio.get_running_loop()
-        try:
-            await loop.sock_connect(sock, (remote_ip, DEFAULT_MCAST_PORT))
-            local_ip = sock.getsockname()[0]
+    try:
+        sock = await anyio.create_connected_udp_socket(
+            remote_host=remote_ip, remote_port=DEFAULT_MCAST_PORT
+        )
+    except Exception:  # pylint: disable=broad-except
+        logger.warning(
+            "The system could not auto detect the source ip for %s on your operating system",
+            remote_ip,
+        )
+        return None
+    try:
+        local_addr = sock.extra(anyio.abc.SocketAttribute.local_address)
+        if isinstance(local_addr, tuple) and len(local_addr) >= 1:
+            local_ip = str(local_addr[0])
             logger.debug("Using local ip: %s", local_ip)
-            return local_ip  # type: ignore[no-any-return]
-        except Exception:  # pylint: disable=broad-except
-            logger.warning(
-                "The system could not auto detect the source ip for %s on your operating system",
-                remote_ip,
-            )
-            return None
+            return local_ip
+        return None
+    finally:
+        await sock.aclose()
 
 
 def get_local_ips() -> list[ifaddr.IP]:
@@ -90,6 +97,6 @@ async def validate_ip(address: str, address_name: str = "IP address") -> str:
     if adapter_ip := get_ip_for_adapter_name(address):
         return adapter_ip
     try:
-        return await asyncio.to_thread(socket.gethostbyname, address)
+        return await anyio.to_thread.run_sync(socket.gethostbyname, address)
     except socket.gaierror as ex:
         raise XKNXException(f"Could not resolve {address_name}: {address}") from ex

@@ -79,9 +79,10 @@ class TelegramQueue:
             return False
 
     __slots__ = (
-        "_consumer_task",
+        "_consumer_done",
         "_data_secure_group_key_issue_cbs",
-        "_rate_limiter",
+        "_outgoing_done",
+        "_rate_limiter_deadline",
         "outgoing_queue",
         "telegram_received_cbs",
         "xknx",
@@ -94,8 +95,9 @@ class TelegramQueue:
         self._data_secure_group_key_issue_cbs: list[TelegramCallbackType] = []
 
         self.outgoing_queue: _Queue[Telegram | None] = _Queue()
-        self._consumer_task: Awaitable[tuple[None, None]] | None = None
-        self._rate_limiter: asyncio.Task[None] | None = None
+        self._consumer_done: anyio.Event | None = None
+        self._outgoing_done: anyio.Event | None = None
+        self._rate_limiter_deadline: float | None = None
 
     def register_telegram_received_cb(
         self,
@@ -122,20 +124,30 @@ class TelegramQueue:
 
     async def start(self) -> None:
         """Start telegram queue."""
-        self._consumer_task = asyncio.gather(
-            self._telegram_consumer(), self._outgoing_rate_limiter()
-        )
+        self._consumer_done = anyio.Event()
+        self._outgoing_done = anyio.Event()
+        self.xknx.tg.start_soon(self._telegram_consumer)
+        self.xknx.tg.start_soon(self._outgoing_rate_limiter)
 
     async def stop(self) -> None:
         """Stop telegram queue."""
         logger.debug("Stopping TelegramQueue")
         # If a None object is pushed to the queue, the queue stops
         self.xknx.telegrams.put_nowait(None)
-        if self._consumer_task is not None:
-            await self._consumer_task
+        if self._consumer_done is not None:
+            await self._consumer_done.wait()
+        if self._outgoing_done is not None:
+            await self._outgoing_done.wait()
 
     async def _telegram_consumer(self) -> None:
         """Endless loop for processing telegrams."""
+        assert self._consumer_done is not None
+        try:
+            await self._telegram_consumer_loop()
+        finally:
+            self._consumer_done.set()
+
+    async def _telegram_consumer_loop(self) -> None:
         while True:
             telegram = await self.xknx.telegrams.get()
             # Breaking up queue if None is pushed to the queue
@@ -169,24 +181,31 @@ class TelegramQueue:
 
     async def _outgoing_rate_limiter(self) -> None:
         """Endless loop for processing outgoing telegrams."""
+        assert self._outgoing_done is not None
+        try:
+            await self._outgoing_rate_limiter_loop()
+        finally:
+            self._outgoing_done.set()
+
+    async def _outgoing_rate_limiter_loop(self) -> None:
         while True:
             telegram = await self.outgoing_queue.get()
             # Breaking up queue if None is pushed to the queue
             if telegram is None:
                 self.outgoing_queue.task_done()
-                if self._rate_limiter:
-                    self._rate_limiter.cancel()
                 break
 
             # limit rate to knx bus - defaults to 20 per second
             if self.xknx.rate_limit and not isinstance(
                 telegram.destination_address, InternalGroupAddress
             ):
-                if self._rate_limiter is not None:
-                    await self._rate_limiter
-                self._rate_limiter = asyncio.create_task(
-                    anyio.sleep(1 / self.xknx.rate_limit)
-                )
+                now = anyio.current_time()
+                if (
+                    self._rate_limiter_deadline is not None
+                    and self._rate_limiter_deadline > now
+                ):
+                    await anyio.sleep(self._rate_limiter_deadline - now)
+                self._rate_limiter_deadline = anyio.current_time() + 1 / self.xknx.rate_limit
 
             try:
                 await self.process_telegram_outgoing(telegram)

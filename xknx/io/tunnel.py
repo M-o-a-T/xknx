@@ -1,17 +1,20 @@
 """
 Abstraction for handling KNX/IP tunnels.
 
-Tunnels connect to KNX/IP devices directly via UDP or TCP and build a static connection.
+Tunnels connect to KNX/IP devices directly via UDP or TCP and build a static
+connection. Receiving frames is driven by an async listener task using the
+:meth:`KNXIPTransport.filter` mechanism rather than callbacks.
 """
 
 from __future__ import annotations
 
+import logging
 from abc import abstractmethod
-import anyio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-import logging
 from typing import TYPE_CHECKING
+
+import anyio
 
 from xknx.cemi import CEMIFrame
 from xknx.core import XknxConnectionState, XknxConnectionType
@@ -43,13 +46,22 @@ if TYPE_CHECKING:
 logger = logging.getLogger("xknx.log")
 
 
+def _open_event() -> anyio.Event:
+    """Return a *set* anyio event."""
+    evt = anyio.Event()
+    evt.set()
+    return evt
+
+
 class _Tunnel(Interface):
     """Class for handling KNX/IP tunnels."""
 
     __slots__ = (
         "_data_endpoint_addr",
-        "_heartbeat_task",
-        "_reconnect_task",
+        "_heartbeat_scope",
+        "_listener_scope",
+        "_reconnect_done",
+        "_reconnect_scope",
         "_requested_address",
         "_send_lock",
         "_src_address",
@@ -82,20 +94,16 @@ class _Tunnel(Interface):
         self.sequence_number = 0
         self.cemi_received_callback = cemi_received_callback
         self._data_endpoint_addr: tuple[str, int] | None = None
-        self._heartbeat_task: asyncio.Task[None] | None = None
-        self._reconnect_task: asyncio.Task[None] | None = None
+        self._heartbeat_scope: anyio.CancelScope | None = None
+        self._listener_scope: anyio.CancelScope | None = None
+        self._reconnect_scope: anyio.CancelScope | None = None
+        # ``_reconnect_done`` is set when no reconnect is in progress.
+        self._reconnect_done: anyio.Event = _open_event()
         self._requested_address: IndividualAddress | None = None
         self._src_address = IndividualAddress(0)
-        self._send_lock = asyncio.Lock()
+        self._send_lock = anyio.Lock()
 
         self._init_transport()
-        self.transport.register_callback(
-            self._request_received,
-            [
-                KNXIPServiceType.TUNNELLING_REQUEST,
-                KNXIPServiceType.DISCONNECT_REQUEST,
-            ],
-        )
 
     @abstractmethod
     def _init_transport(self) -> None:
@@ -114,10 +122,9 @@ class _Tunnel(Interface):
     ####################
 
     async def connect(self) -> None:
-        """
-        Connect to a KNX tunneling interface.
+        """Connect to a KNX tunneling interface.
 
-        Raise CommunicationError when not successful.
+        Raises ``CommunicationError`` on failure.
         """
         self.xknx.connection_manager.connection_state_changed(
             XknxConnectionState.CONNECTING, self.connection_type
@@ -125,6 +132,7 @@ class _Tunnel(Interface):
         try:
             await self.transport.connect()
             await self.setup_tunnel()
+            self._start_listener()
             await self._connect_request()
         except (OSError, CommunicationError) as ex:
             logger.debug(
@@ -135,8 +143,8 @@ class _Tunnel(Interface):
             self.xknx.connection_manager.connection_state_changed(
                 XknxConnectionState.DISCONNECTED
             )
-            # close transport to prevent open file descriptors
-            self.transport.stop()
+            self._stop_listener()
+            await self.transport.aclose()
             raise CommunicationError(
                 "Tunnel connection could not be established"
             ) from ex
@@ -151,44 +159,87 @@ class _Tunnel(Interface):
         self.sequence_number = 0
         self.start_heartbeat()
 
+    def _start_listener(self) -> None:
+        """Start the request listener task in the XKNX task group."""
+        self._stop_listener()
+        self.xknx.tg.start_soon(self._request_listener_task)
+
+    def _stop_listener(self) -> None:
+        """Cancel the request listener task if running."""
+        if self._listener_scope is not None:
+            self._listener_scope.cancel()
+            self._listener_scope = None
+
+    async def _request_listener_task(self) -> None:
+        """Receive TUNNELLING_REQUEST and DISCONNECT_REQUEST frames."""
+        scope = anyio.CancelScope()
+        self._listener_scope = scope
+        try:
+            with scope:
+                async with self.transport.filter(
+                    [
+                        KNXIPServiceType.TUNNELLING_REQUEST,
+                        KNXIPServiceType.DISCONNECT_REQUEST,
+                    ]
+                ) as stream:
+                    async for knxipframe, source in stream:
+                        try:
+                            self._request_received(knxipframe, source)
+                        except Exception:  # pragma: no cover
+                            logger.exception(
+                                "Unexpected error handling tunnel request"
+                            )
+        finally:
+            if self._listener_scope is scope:
+                self._listener_scope = None
+
     def _tunnel_lost(self) -> None:
-        """Prepare for reconnection or shutdown when the connection is lost. Callback."""
+        """Prepare for reconnection or shutdown when the connection is lost."""
         if self.auto_reconnect:
-            # _tunnel_lost might be called multiple times when the transport receives
-            # multiple invalid frames - ensure only one reconnect task is started
-            if self._reconnect_task is None:
-
-                def _reconnect_task_cleanup(_: asyncio.Task[None]) -> None:
-                    """Cleanup task so we don't need to check `done()` or do it explicitly everywhere."""
-                    self._reconnect_task = None
-
-                self._reconnect_task = asyncio.create_task(self._reconnect())
-                self._reconnect_task.add_done_callback(_reconnect_task_cleanup)
+            if self._reconnect_scope is None:
+                self._reconnect_done = anyio.Event()
+                self.xknx.tg.start_soon(self._reconnect_task)
             else:
                 logger.debug("Reconnect already in progress.")
             return
 
         # no reconnect - clean up, close transport, raise
         self._prepare_disconnect()
-        if self.transport.transport:
+        if not self.transport.closed:
             if self.communication_channel is not None:
                 # Don't wait for DisconnectResponse (no async here anyway)
                 disconnect_request = DisconnectRequest(
                     communication_channel_id=self.communication_channel,
                     control_endpoint=self.local_hpai,
                 )
-                self.transport.send(KNXIPFrame.init_from_body(disconnect_request))
-            self.transport.stop()
+                self.xknx.tg.start_soon(
+                    self.transport.send, KNXIPFrame.init_from_body(disconnect_request)
+                )
+            self._stop_listener()
+            self.xknx.tg.start_soon(self.transport.aclose)
         logger.warning("Tunnel connection closed. auto_reconnect is disabled.")
+
+    async def _reconnect_task(self) -> None:
+        """Background reconnect task."""
+        scope = anyio.CancelScope()
+        self._reconnect_scope = scope
+        try:
+            with scope:
+                await self._reconnect()
+        finally:
+            if self._reconnect_scope is scope:
+                self._reconnect_scope = None
+            self._reconnect_done.set()
 
     async def _reconnect(self) -> None:
         """Reconnect to tunnel device."""
         self._prepare_disconnect()
-        if self.transport.transport:
+        if not self.transport.closed:
             # when server issued DisconnectRequest communication_channel is already None so this is a no-op
             await self._disconnect_request()
             self._data_endpoint_addr = None
-            self.transport.stop()
+            self._stop_listener()
+            await self.transport.aclose()
 
         attempt = 1
         while True:
@@ -207,7 +258,7 @@ class _Tunnel(Interface):
                 break
 
     def _prepare_disconnect(self) -> None:
-        """Prepare for disconnect. Stop tunnel related tasks and set connection state."""
+        """Stop tunnel related tasks and set connection state."""
         self.stop_heartbeat()
         self.xknx.connection_manager.connection_state_changed(
             XknxConnectionState.DISCONNECTED
@@ -215,8 +266,8 @@ class _Tunnel(Interface):
 
     def _stop_reconnect(self) -> None:
         """Stop reconnect task if running."""
-        if self._reconnect_task is not None:
-            self._reconnect_task.cancel()
+        if self._reconnect_scope is not None:
+            self._reconnect_scope.cancel()
 
     async def disconnect(self) -> None:
         """Disconnect tunneling connection."""
@@ -225,7 +276,8 @@ class _Tunnel(Interface):
         try:
             await self._disconnect_request()
         finally:
-            self.transport.stop()
+            self._stop_listener()
+            await self.transport.aclose()
 
     ####################
     #
@@ -316,19 +368,15 @@ class _Tunnel(Interface):
 
     @asynccontextmanager
     async def _send_ready(self) -> AsyncGenerator[None, None]:
-        """Lock for sending frames sequentially and waiting for reconnect if applicable."""
+        """Lock for sending frames sequentially; waits for reconnect to finish."""
         async with self._send_lock:
             # don't drop frames when reconnecting - wait for reconnect to finish
-            if self._reconnect_task is not None:
-                try:
-                    await self._reconnect_task
-                except anyio.get_cancelled_exc_class():
-                    pass
+            if self._reconnect_scope is not None:
+                await self._reconnect_done.wait()
             yield
 
     async def send_cemi(self, cemi: CEMIFrame) -> None:
-        """
-        Send CEMI Frame to tunnelling server.
+        """Send CEMI Frame to tunnelling server.
 
         A transport layer confirmation shall be awaited before sending the next telegram.
         """
@@ -366,9 +414,7 @@ class _Tunnel(Interface):
     #
     ####################
 
-    def _request_received(
-        self, knxipframe: KNXIPFrame, source: HPAI, _transport: KNXIPTransport
-    ) -> None:
+    def _request_received(self, knxipframe: KNXIPFrame, source: HPAI) -> None:
         """Handle incoming requests."""
         if isinstance(knxipframe.body, TunnellingRequest):
             self._tunnelling_request_received(knxipframe.body)
@@ -394,7 +440,9 @@ class _Tunnel(Interface):
             disconnect_response = DisconnectResponse(
                 communication_channel_id=self.communication_channel,
             )
-            self.transport.send(KNXIPFrame.init_from_body(disconnect_response))
+            self.xknx.tg.start_soon(
+                self.transport.send, KNXIPFrame.init_from_body(disconnect_response)
+            )
             self.communication_channel = None
         self._tunnel_lost()
 
@@ -405,14 +453,25 @@ class _Tunnel(Interface):
     ####################
 
     def start_heartbeat(self) -> None:
-        """Start heartbeat for monitoring state of tunnel, as suggested by 03.08.02 KNX Core 5.4."""
-        self._heartbeat_task = asyncio.create_task(self.do_heartbeat())
+        """Start heartbeat for monitoring state of tunnel."""
+        self.stop_heartbeat()
+        self.xknx.tg.start_soon(self._heartbeat_task)
 
     def stop_heartbeat(self) -> None:
         """Stop heartbeat task if running."""
-        if self._heartbeat_task is not None:
-            self._heartbeat_task.cancel()
-            self._heartbeat_task = None
+        if self._heartbeat_scope is not None:
+            self._heartbeat_scope.cancel()
+            self._heartbeat_scope = None
+
+    async def _heartbeat_task(self) -> None:
+        scope = anyio.CancelScope()
+        self._heartbeat_scope = scope
+        try:
+            with scope:
+                await self.do_heartbeat()
+        finally:
+            if self._heartbeat_scope is scope:
+                self._heartbeat_scope = None
 
     async def do_heartbeat(self) -> None:
         """Heartbeat: Worker task, endless loop for sending heartbeat requests."""
@@ -425,10 +484,12 @@ class _Tunnel(Interface):
             except CommunicationError as err:
                 logger.warning(err)
                 self._tunnel_lost()
+                return
 
     async def _do_heartbeat_failed(self) -> None:
         """Heartbeat: handling error."""
         # first heartbeat failed - try 3 more times before disconnecting.
+        status: str | None = None
         for _heartbeats_failed in range(3):
             success, status = await self._connectionstate_request()
             if success:
@@ -447,7 +508,7 @@ class UDPTunnel(_Tunnel):
     """Class for handling KNX/IP UDP tunnels."""
 
     __slots__ = (
-        "_invalid_sequence_number_reconnect_task",
+        "_invalid_sequence_number_reconnect_scope",
         "expected_sequence_number",
         "gateway_ip",
         "gateway_port",
@@ -484,11 +545,12 @@ class UDPTunnel(_Tunnel):
             auto_reconnect_wait=auto_reconnect_wait,
         )
         self.expected_sequence_number = 0
-        self._invalid_sequence_number_reconnect_task: asyncio.Task[None] | None = None
+        self._invalid_sequence_number_reconnect_scope: anyio.CancelScope | None = None
 
     def _init_transport(self) -> None:
         """Initialize transport transport."""
         self.transport = UDPTransport(
+            xknx=self.xknx,
             local_addr=(self.local_ip, self.local_port),
             remote_addr=(self.gateway_ip, self.gateway_port),
             multicast=False,
@@ -516,21 +578,9 @@ class UDPTunnel(_Tunnel):
     ####################
 
     async def send_cemi(self, cemi: CEMIFrame) -> None:
-        """
-        Send CEMI Frame to tunnelling server - with retry mechanism for UDP connection.
+        """Send CEMI Frame to tunnelling server.
 
-        A transport layer confirmation shall be awaited before sending the next telegram.
-
-        If a TUNNELLING_REQUEST frame is not confirmed within the TUNNELLING_REQUEST_TIMEOUT
-        time of one (1) second then the frame shall be repeated once with the same sequence counter
-        value by the sending KNXnet/IP device.
-
-        If the KNXnet/IP device does not receive a TUNNELLING_ACK frame within the
-        TUNNELLING_REQUEST_TIMEOUT (= 1 second) or the status of a received
-        TUNNELLING_ACK frame signals any kind of error condition, the sending device
-        shall repeat the TUNNELLING_REQUEST frame once and then terminate the
-        connection by sending a DISCONNECT_REQUEST frame to the other devices
-        control endpoint.
+        Implements UDP retry semantics described in KNXnet/IP §3.8.3.
         """
         raw_cemi = cemi.to_knx()
         async with self._send_ready():
@@ -549,20 +599,13 @@ class UDPTunnel(_Tunnel):
                 else:
                     return
 
-                if self._reconnect_task is None:
+                if self._reconnect_scope is None:
                     self._tunnel_lost()
-                if self._reconnect_task is None:
-                    # _tunnel_lost() sets self._reconnect_task when auto-reconnect is True
+                if self._reconnect_scope is None:
                     raise CommunicationError(
                         "Sending TunnellingRequest failed twice. No reconnect.", True
                     )
-                try:
-                    await self._reconnect_task
-                except anyio.get_cancelled_exc_class():
-                    raise CommunicationError(
-                        "Sending TunnellingRequest failed twice. Reconnect was cancelled.",
-                        True,
-                    ) from None
+                await self._reconnect_done.wait()
 
                 try:
                     await self._tunnelling_request(raw_cemi)
@@ -603,42 +646,38 @@ class UDPTunnel(_Tunnel):
     #
     ####################
 
-    def _invalid_sequence_number_reconnect_schedule(
-        self,
-        seconds: int = 2,  # 2x ACK timeout
-    ) -> None:
-        """
-        Schedule a reconnect or disconnect when a TunnellingRequest with invalid sequence number was received.
-
-        To be canceled if a valid frame is received before the timeout.
-        """
+    def _invalid_sequence_number_reconnect_schedule(self, seconds: int = 2) -> None:
+        """Schedule a tunnel-lost after `seconds` of missing the expected sequence."""
 
         async def _schedule_tunnel_lost() -> None:
-            await anyio.sleep(seconds)
-            logger.warning(
-                "TunnellingRequest with expected sequence number %s was not received within %s seconds "
-                "after an unexpected sequence number was received. Closing tunnel connection.",
-                self.expected_sequence_number,
-                seconds,
-            )
-            # Clear the stored task reference before calling _tunnel_lost() so
-            # that the reconnect logic does not cancel this running task itself.
-            self._invalid_sequence_number_reconnect_task = None
-            self._tunnel_lost()
+            scope = anyio.CancelScope()
+            self._invalid_sequence_number_reconnect_scope = scope
+            try:
+                with scope:
+                    await anyio.sleep(seconds)
+                    logger.warning(
+                        "TunnellingRequest with expected sequence number %s was not received within %s seconds "
+                        "after an unexpected sequence number was received. Closing tunnel connection.",
+                        self.expected_sequence_number,
+                        seconds,
+                    )
+                    self._invalid_sequence_number_reconnect_scope = None
+                    self._tunnel_lost()
+            finally:
+                if self._invalid_sequence_number_reconnect_scope is scope:
+                    self._invalid_sequence_number_reconnect_scope = None
 
         if (
-            self._invalid_sequence_number_reconnect_task is None
-            and self._reconnect_task is None
+            self._invalid_sequence_number_reconnect_scope is None
+            and self._reconnect_scope is None
         ):
-            self._invalid_sequence_number_reconnect_task = asyncio.create_task(
-                _schedule_tunnel_lost()
-            )
+            self.xknx.tg.start_soon(_schedule_tunnel_lost)
 
     def _cancel_invalid_sequence_number_reconnect_schedule(self) -> None:
         """Cancel scheduled reconnect or disconnect."""
-        if self._invalid_sequence_number_reconnect_task is not None:
-            self._invalid_sequence_number_reconnect_task.cancel()
-            self._invalid_sequence_number_reconnect_task = None
+        if self._invalid_sequence_number_reconnect_scope is not None:
+            self._invalid_sequence_number_reconnect_scope.cancel()
+            self._invalid_sequence_number_reconnect_scope = None
             logger.debug("Canceled scheduled reconnect for invalid sequence number.")
 
     def _tunnelling_request_received(
@@ -647,7 +686,6 @@ class UDPTunnel(_Tunnel):
         """Handle incoming tunnelling request."""
         if tunneling_request.sequence_counter == self.expected_sequence_number:
             self.expected_sequence_number = self.expected_sequence_number + 1 & 0xFF
-            # valid frame received - cancel scheduled reconnect for invalid sequence number
             self._cancel_invalid_sequence_number_reconnect_schedule()
 
             self._send_tunnelling_ack(
@@ -676,10 +714,6 @@ class UDPTunnel(_Tunnel):
             self.expected_sequence_number,
             tunneling_request,
         )
-        # Tunnelling server should repeat that frame and disconnect after that was also not ACKed.
-        # According to KNX specification we should just drop the frame.
-        # Some interfaces don't initiate a disconnect here so we take a shortcut and disconnect
-        # ourselves when we don't receive the expected frame after a short delay (mixed up frames?).
         self._invalid_sequence_number_reconnect_schedule()
 
     def _send_tunnelling_ack(
@@ -690,8 +724,10 @@ class UDPTunnel(_Tunnel):
             communication_channel_id=communication_channel_id,
             sequence_counter=sequence_counter,
         )
-        self.transport.send(
-            KNXIPFrame.init_from_body(ack), addr=self._data_endpoint_addr
+        self.xknx.tg.start_soon(
+            self.transport.send,
+            KNXIPFrame.init_from_body(ack),
+            self._data_endpoint_addr,
         )
 
 
@@ -727,18 +763,32 @@ class TCPTunnel(_Tunnel):
         self._requested_address = individual_address
 
     def _init_transport(self) -> None:
-        """Initialize transport transport."""
+        """Initialize TCP transport."""
         self.transport = TCPTransport(
+            xknx=self.xknx,
             remote_addr=(self.gateway_ip, self.gateway_port),
-            connection_lost_cb=self._tunnel_lost,
         )
 
     async def setup_tunnel(self) -> None:
         """Set up tunnel before sending a ConnectionRequest."""
 
+    def _start_listener(self) -> None:
+        """Start listener task plus a connection-watch task for TCP."""
+        super()._start_listener()
+        # Spawn a watcher that converts a transport close into ``_tunnel_lost``.
+        self.xknx.tg.start_soon(self._watch_transport_task)
+
+    async def _watch_transport_task(self) -> None:
+        """Trigger ``_tunnel_lost`` when the TCP transport closes unexpectedly."""
+        # Poll the ``closed`` flag - cheap and avoids hooking in additional callbacks.
+        while not self.transport.closed:
+            await anyio.sleep(0.5)
+        # ``_tunnel_lost`` is a no-op if already disconnected
+        self._tunnel_lost()
+
     async def _send_tunnelling_request(self, frame: TunnellingRequest) -> None:
         """Send Telegram to tunnelling device."""
-        self.transport.send(KNXIPFrame.init_from_body(frame))
+        await self.transport.send(KNXIPFrame.init_from_body(frame))
 
 
 class SecureTunnel(TCPTunnel):
@@ -777,9 +827,9 @@ class SecureTunnel(TCPTunnel):
     def _init_transport(self) -> None:
         """Initialize transport transport."""
         self.transport = SecureSession(
+            xknx=self.xknx,
             remote_addr=(self.gateway_ip, self.gateway_port),
             user_id=self._user_id,
             user_password=self._user_password,
             device_authentication_password=self._device_authentication_password,
-            connection_lost_cb=self._tunnel_lost,
         )

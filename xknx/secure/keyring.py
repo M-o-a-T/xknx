@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 import anyio
+import anyio.to_thread
 import base64
 import enum
 from itertools import chain
@@ -467,11 +468,15 @@ async def load_keyring(
     path: str | os.PathLike[Any], password: str, validate_signature: bool = True
 ) -> Keyring:
     """Load a .knxkeys file from the given path in an executor."""
-    return await asyncio.to_thread(
-        sync_load_keyring,
-        path,
-        password,
-        validate_signature=validate_signature,
+    import functools
+
+    return await anyio.to_thread.run_sync(
+        functools.partial(
+            sync_load_keyring,
+            path,
+            password,
+            validate_signature=validate_signature,
+        )
     )
 
 

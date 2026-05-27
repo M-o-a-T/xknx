@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-import anyio
-from collections.abc import Callable, Coroutine, Generator
+import inspect
 import logging
+from collections.abc import Awaitable, Callable, Coroutine
 from typing import TYPE_CHECKING, Any
+
+import anyio
 
 from xknx.core import XknxConnectionState
 
@@ -18,10 +20,10 @@ logger = logging.getLogger("xknx.log")
 
 
 class Task:
-    """Handles a given task."""
+    """Handles a long-running task that is restartable across reconnects."""
 
     __slots__ = (
-        "_task",
+        "_scope",
         "name",
         "repeat_after",
         "restart_after_reconnect",
@@ -41,28 +43,7 @@ class Task:
         wait_for_connection: bool = False,
         repeat_after: float | None = None,
     ) -> None:
-        """
-        Initialize a task that can be managed by the TaskRegistry.
-
-        The task execution order is: wait_before_start delay
-        → wait_for_connection (if enabled)
-        → execute target
-        → repeat_after interval (if enabled).
-
-        Args:
-            name: Unique identifier for the task, used in logging and task management.
-            target: The function to execute. Can be async or sync. Sync functions will run in the main
-                event loop thread so shall not perform blocking operations.
-            restart_after_reconnect: When True, automatically cancels and restarts the task when the
-                KNX bus connection is lost and reestablished. Wait_before_start and wait_for_connection options
-                will apply on each restart.
-            wait_before_start: Initial delay in seconds before the task begins execution. Applied before
-                checking for connection if wait_for_connection is also enabled.
-            wait_for_connection: When True, blocks task execution until a KNX bus connection is established.
-                The task will wait indefinitely until connected.
-            repeat_after: Interval in seconds to repeat the task execution. If None, the task will run only once.
-
-        """
+        """Initialize a Task. See class docstring for parameter semantics."""
         self.xknx: XKNX | None = None  # used as flag for registration in TaskRegistry
         self.name = name
         self.target = target
@@ -70,16 +51,27 @@ class Task:
         self.wait_before_start = wait_before_start
         self.wait_for_connection = wait_for_connection
         self.repeat_after = repeat_after
-        self._task: asyncio.Task[None] | None = None
+        self._scope: anyio.CancelScope | None = None
 
     def _start(self) -> None:
-        """Start a task. Shall be called by TaskRegistry.start_task() to ensure proper registration."""
+        """Start a task. Shall be called by TaskRegistry.start_task()."""
         if self.xknx is None:
             raise RuntimeError("Task must be registered before start().")
-        self._task = asyncio.create_task(self._start_internal(), name=self.name)
+        self.xknx.tg.start_soon(self._run, name=self.name)
+
+    async def _run(self) -> None:
+        """Run the task body inside a fresh cancel scope."""
+        scope = anyio.CancelScope()
+        self._scope = scope
+        try:
+            with scope:
+                await self._start_internal()
+        finally:
+            if self._scope is scope:
+                self._scope = None
 
     async def _start_internal(self) -> None:
-        """Start a task and handle options."""
+        """Drive the task body. Handles wait/connect/repeat logic."""
         while True:
             if self.wait_before_start:
                 await anyio.sleep(self.wait_before_start)
@@ -87,29 +79,26 @@ class Task:
                 assert self.xknx is not None
                 if not self.xknx.connection_manager.connected.is_set():
                     if self.restart_after_reconnect:
-                        # self.reconnected() will restart the task when connection is
-                        # reestablished. This will trigger wait_before_start again.
+                        # ``reconnected()`` restarts the task when the
+                        # connection is reestablished, which will trigger
+                        # ``wait_before_start`` again.
                         return
                     await self.xknx.connection_manager.connected.wait()
 
             job = self.target()
-            if asyncio.iscoroutine(job):
+            if inspect.isawaitable(job):
                 await job
 
             if self.repeat_after is None:
                 break
             await anyio.sleep(self.repeat_after)
 
-    def __await__(self) -> Generator[None, None, None]:
-        """Wait for task to be finished."""
-        if self._task:
-            yield from self._task
-
     def cancel(self) -> None:
         """Cancel a task."""
-        if self._task:
-            self._task.cancel()
-            self._task = None
+        scope = self._scope
+        if scope is not None:
+            self._scope = None
+            scope.cancel()
 
     def restart(self) -> None:
         """Restart a task."""
@@ -118,11 +107,11 @@ class Task:
 
     def done(self) -> bool:
         """Return if task is finished."""
-        return self._task is None or self._task.done()
+        return self._scope is None
 
     def connection_lost(self) -> None:
-        """Cancel a task if connection was lost and the task should be cancelled if no connection is established."""
-        if self.restart_after_reconnect and self._task:
+        """Cancel a task if connection was lost and the task is reconnect-aware."""
+        if self.restart_after_reconnect and self._scope is not None:
             logger.debug("Stopping task %s because of connection loss.", self.name)
             self.cancel()
 
@@ -139,14 +128,12 @@ class Task:
 class TaskRegistry:
     """Manages async tasks in XKNX."""
 
-    __slots__ = ("_background_task", "tasks", "xknx")
+    __slots__ = ("tasks", "xknx")
 
     def __init__(self, xknx: XKNX) -> None:
         """Initialize TaskRegistry class."""
         self.xknx = xknx
         self.tasks: set[Task] = set()
-
-        self._background_task: set[asyncio.Task[None]] = set()
 
     def start_task(self, task: Task) -> None:
         """Register a task and start it. If it is already running, it will be restarted."""
@@ -181,10 +168,6 @@ class TaskRegistry:
             task.cancel()
         self.tasks = set()
 
-    async def block_till_done(self) -> None:
-        """Await all tracked tasks."""
-        await asyncio.gather(*self.tasks)
-
     def connection_state_changed_cb(self, state: XknxConnectionState) -> None:
         """Handle connection state changes."""
         for task in self.tasks:
@@ -193,17 +176,10 @@ class TaskRegistry:
             else:
                 task.connection_lost()
 
-    def background(self, async_func: Coroutine[Any, Any, None]) -> None:
-        """
-        Run an async task in the background. Task will not be tracked by the TaskRegistry.
+    def background(self, async_func: Coroutine[Any, Any, None] | Awaitable[None]) -> None:
+        """Run an awaitable in the background, owned by the XKNX task group."""
 
-        This is a helper method for keeping references to asyncio tasks to prevent
-        them from being garbage collected while they are still running.
-        """
-        # Add task to the set. This creates a strong reference so it can't be garbage collected.
-        task = asyncio.create_task(async_func)
-        # To prevent keeping references to finished tasks forever,
-        self._background_task.add(task)
-        # make each task remove its own reference from the set after
-        # completion:
-        task.add_done_callback(self._background_task.discard)
+        async def _runner() -> None:
+            await async_func  # type: ignore[misc]
+
+        self.xknx.tg.start_soon(_runner)

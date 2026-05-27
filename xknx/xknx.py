@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import anyio
 import logging
+from collections.abc import AsyncIterator
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
-import signal
-from sys import platform
-from types import TracebackType
+from typing import TYPE_CHECKING
+
+import anyio
 
 from xknx._queue import _Queue
 from xknx.cemi import CEMIHandler
@@ -36,6 +36,9 @@ from xknx.typing import (
 
 from .__version__ import __version__ as VERSION
 
+if TYPE_CHECKING:
+    from typing_extensions import Self
+
 logger = logging.getLogger("xknx.log")
 
 
@@ -58,8 +61,11 @@ class XKNX:
         "task_registry",
         "telegram_queue",
         "telegrams",
+        "tg",
         "version",
     )
+
+    tg: anyio.abc.TaskGroup
 
     def __init__(
         self,
@@ -110,20 +116,37 @@ class XKNX:
                 connection_state_changed_cb
             )
 
-    @anyio.asynccontextmanager
-    async def __asynccontextmanager__(self) -> AsyncGenerator[Self]:
-        """Run XKNX from context manager."""
-        with anyio.create_task_group() as self.tg:
-            try:
-                await self._start()
-                yield self
-                self.tg.cancel_scope.cancel()
-            finally:
-                self.tg = None
-                with anyio.move_on_after(2, shield=True):
-                    await self._stop()
+    async def __aenter__(self) -> Self:
+        """Enter the asynchronous context, start XKNX and return ``self``."""
+        import sys
 
+        # Expose ``self.tg`` for the duration of the context.
+        self.tg = anyio.create_task_group()
+        await self.tg.__aenter__()
+        try:
+            await self._start()
+        except BaseException:
+            await self.tg.__aexit__(*sys.exc_info())
+            del self.tg
+            raise
         return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: object,
+    ) -> bool | None:
+        """Exit the asynchronous context. Stop XKNX."""
+        try:
+            with anyio.CancelScope(shield=True), anyio.move_on_after(2):
+                await self._stop()
+        finally:
+            self.tg.cancel_scope.cancel()
+            try:
+                return await self.tg.__aexit__(exc_type, exc, tb)
+            finally:
+                del self.tg
 
     async def _start(self) -> None:
         """Start XKNX module. Connect to KNX/IP devices and start state updater."""

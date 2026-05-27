@@ -109,4 +109,6 @@ class Devices:
 
     async def sync(self) -> None:
         """Read state of devices from KNX bus."""
-        await asyncio.gather(*[device.sync() for device in self.__devices])
+        async with anyio.create_task_group() as tg:
+            for device in self.__devices:
+                tg.start_soon(device.sync)

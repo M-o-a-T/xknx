@@ -29,7 +29,7 @@ from xknx.telegram import IndividualAddress
 from .const import DEFAULT_INDIVIDUAL_ADDRESS, DEFAULT_MCAST_GRP, DEFAULT_MCAST_PORT
 from .interface import CEMIBytesCallbackType, Interface
 from .ip_secure import SecureGroup
-from .transport import KNXIPTransport, UDPTransport
+from .transport import UDPTransport
 
 if TYPE_CHECKING:
     from xknx.xknx import XKNX
@@ -55,29 +55,30 @@ class _RoutingFlowControl:
     __slots__ = (
         "_last_busy_frame_time",
         "_last_sent_routing_indication_time",
-        "_loop",
         "_ready",
         "_received_busy_frames",
-        "_timer_task",
+        "_timer_scope",
         "_wait_start_time",
         "_wait_time_ms",
+        "xknx",
     )
 
-    def __init__(self) -> None:
+    def __init__(self, xknx: XKNX) -> None:
+        self.xknx = xknx
         self._last_busy_frame_time: float = 0.0
         self._last_sent_routing_indication_time: float = 0.0
-        self._loop = asyncio.get_running_loop()
         self._ready = anyio.Event()
         self._ready.set()
         self._received_busy_frames: int = 0
-        self._timer_task: asyncio.Task[None] | None = None
+        self._timer_scope: anyio.CancelScope | None = None
         self._wait_start_time: float | None = None
         self._wait_time_ms: int = 0
 
     def cancel(self) -> None:
         """Cancel internal tasks."""
-        if self._timer_task:
-            self._timer_task.cancel()
+        if self._timer_scope is not None:
+            self._timer_scope.cancel()
+            self._timer_scope = None
 
     @asynccontextmanager
     async def throttle(self) -> AsyncIterator[None]:
@@ -85,18 +86,18 @@ class _RoutingFlowControl:
         # limit RoutingIndication transmission rate according to
         # KNX Specifications 3.2.6 Communication Medium KNX IP §2.1
         # simplified version - pause 20 ms after transmit a RoutingIndication
-        elapsed = self._loop.time() - self._last_sent_routing_indication_time
+        elapsed = anyio.current_time() - self._last_sent_routing_indication_time
         if elapsed < ROUTING_INDICATION_WAIT_TIME:
             await anyio.sleep(ROUTING_INDICATION_WAIT_TIME - elapsed)
 
         await self._ready.wait()
         yield
-        self._last_sent_routing_indication_time = self._loop.time()
+        self._last_sent_routing_indication_time = anyio.current_time()
 
     def handle_routing_busy(self, routing_busy: RoutingBusy) -> None:
         """Handle incoming RoutingBusy."""
-        self._ready.clear()
-        now = self._loop.time()
+        self._ready = anyio.Event()
+        now = anyio.current_time()
         previous_busy_frame_time = self._last_busy_frame_time
         self._last_busy_frame_time = now
         if self._wait_start_time is None:
@@ -122,9 +123,20 @@ class _RoutingFlowControl:
         self._wait_time_ms = routing_busy.wait_time
         self._wait_start_time = now
 
-        if self._timer_task:
-            self._timer_task.cancel()
-        self._timer_task = asyncio.create_task(self._resume_sending())
+        if self._timer_scope is not None:
+            self._timer_scope.cancel()
+        self._timer_scope = None
+        self.xknx.tg.start_soon(self._resume_sending_task)
+
+    async def _resume_sending_task(self) -> None:
+        scope = anyio.CancelScope()
+        self._timer_scope = scope
+        try:
+            with scope:
+                await self._resume_sending()
+        finally:
+            if self._timer_scope is scope:
+                self._timer_scope = None
 
     async def _resume_sending(self) -> None:
         """Reset ready flag after wait_time_ms and fade out slowduration."""
@@ -176,23 +188,28 @@ class Routing(Interface):
         self.multicast_port = multicast_port
 
         self._init_transport()
-        self.transport.register_callback(
-            self._handle_frame,
-            [
-                KNXIPServiceType.ROUTING_INDICATION,
-                KNXIPServiceType.ROUTING_BUSY,
-                KNXIPServiceType.ROUTING_LOST_MESSAGE,
-            ],
-        )
-        self._flow_control = _RoutingFlowControl()
+        self._flow_control = _RoutingFlowControl(xknx)
 
     def _init_transport(self) -> None:
         """Initialize transport."""
         self.transport = UDPTransport(
+            xknx=self.xknx,
             local_addr=(self.local_ip, 0),
             remote_addr=(self.multicast_group, self.multicast_port),
             multicast=True,
         )
+
+    async def _listener_task(self) -> None:
+        """Listen for routing frames and dispatch them."""
+        async with self.transport.filter(
+            [
+                KNXIPServiceType.ROUTING_INDICATION,
+                KNXIPServiceType.ROUTING_BUSY,
+                KNXIPServiceType.ROUTING_LOST_MESSAGE,
+            ]
+        ) as stream:
+            async for knxipframe, source in stream:
+                self._handle_frame(knxipframe, source)
 
     ####################
     #
@@ -218,15 +235,16 @@ class Routing(Interface):
                 XknxConnectionState.DISCONNECTED
             )
             # close udp transport to prevent open file descriptors
-            self.transport.stop()
+            await self.transport.aclose()
             raise CommunicationError("Routing could not be started") from ex
+        self.xknx.tg.start_soon(self._listener_task)
         self.xknx.connection_manager.connection_state_changed(
             XknxConnectionState.CONNECTED, self.connection_type
         )
 
     async def disconnect(self) -> None:
         """Stop routing."""
-        self.transport.stop()
+        await self.transport.aclose()
         self.xknx.connection_manager.connection_state_changed(
             XknxConnectionState.DISCONNECTED
         )
@@ -245,14 +263,14 @@ class Routing(Interface):
         routing_indication = RoutingIndication(raw_cemi=cemi.to_knx())
 
         async with self._flow_control.throttle():
-            self._send_knxipframe(KNXIPFrame.init_from_body(routing_indication))
+            await self._send_knxipframe(KNXIPFrame.init_from_body(routing_indication))
 
         cemi.code = CEMIMessageCode.L_DATA_CON
         self.cemi_received_callback(cemi.to_knx())
 
-    def _send_knxipframe(self, knxipframe: KNXIPFrame) -> None:
+    async def _send_knxipframe(self, knxipframe: KNXIPFrame) -> None:
         """Send KNXIPFrame to connected routing device."""
-        self.transport.send(knxipframe)
+        await self.transport.send(knxipframe)
 
     ##################
     #
@@ -261,9 +279,9 @@ class Routing(Interface):
     ##################
 
     def _handle_frame(
-        self, knxipframe: KNXIPFrame, source: HPAI, _: KNXIPTransport
+        self, knxipframe: KNXIPFrame, source: HPAI
     ) -> None:
-        """Handle incoming KNXIPFrames. Callback from internal transport."""
+        """Handle incoming KNXIPFrames."""
         if isinstance(knxipframe.body, RoutingIndication):
             self._handle_routing_indication(knxipframe.body)
         elif isinstance(knxipframe.body, RoutingBusy):
@@ -319,6 +337,7 @@ class SecureRouting(Routing):
     def _init_transport(self) -> None:
         """Initialize transport."""
         self.transport = SecureGroup(
+            xknx=self.xknx,
             local_addr=(self.local_ip, 0),
             remote_addr=(self.multicast_group, self.multicast_port),
             backbone_key=self.backbone_key,

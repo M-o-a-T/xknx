@@ -1,19 +1,26 @@
 """
-TCPTransport is an abstraction for handling the complete TCP io.
+TCPTransport is an abstraction for handling a KNX/IP connection over TCP.
 
-The module is build upon asyncio stream socket functions.
+A reader task continuously reads bytes from the TCP stream, parses them into
+``KNXIPFrame`` objects and dispatches them to interested consumers via
+:meth:`KNXIPTransport.filter`.
 """
 
 from __future__ import annotations
 
-import anyio
-from collections.abc import Callable
 import logging
+from typing import TYPE_CHECKING
+
+import anyio
+import anyio.abc
 
 from xknx.exceptions import CommunicationError, CouldNotParseKNXIP, IncompleteKNXIPFrame
 from xknx.knxip import HPAI, HostProtocol, KNXIPFrame
 
 from .ip_transport import KNXIPTransport
+
+if TYPE_CHECKING:
+    from xknx.xknx import XKNX
 
 raw_socket_logger = logging.getLogger("xknx.raw_socket")
 logger = logging.getLogger("xknx.log")
@@ -23,126 +30,141 @@ knx_logger = logging.getLogger("xknx.knx")
 class TCPTransport(KNXIPTransport):
     """Class for handling (sending and receiving) TCP packets."""
 
-    class TCPTransportFactory(asyncio.Protocol):
-        """Abstraction for managing the asyncio-tcp protocol."""
-
-        __slots__ = ("connection_lost_callback", "data_received_callback", "transport")
-
-        def __init__(
-            self,
-            data_received_callback: Callable[[bytes], None],
-            connection_lost_callback: Callable[[], None],
-        ) -> None:
-            """Initialize UDPTransportFactory class."""
-            self.transport: asyncio.BaseTransport | None = None
-            self.data_received_callback = data_received_callback
-            self.connection_lost_callback = connection_lost_callback
-
-            # Workaround for issue of TCP Transport in ProactorEventLoop in py3.10 and py3.11
-            # on Windows returning bytearray instead of bytes which lead to errors in
-            # cryptography (eg. X25519PublicKey.from_public_bytes() in IP Secure handshake)
-            # https://github.com/python/cpython/issues/99941
-            try:
-                if isinstance(asyncio.get_event_loop(), asyncio.ProactorEventLoop):  # type: ignore[attr-defined, unused-ignore] # unused-ignore for Windows
-                    self.data_received_callback = lambda data: data_received_callback(
-                        bytes(data)
-                    )
-            except AttributeError:
-                # asyncio.ProactorEventLoop is only available on Windows
-                pass
-
-        def connection_made(self, transport: asyncio.BaseTransport) -> None:
-            """Assign transport. Callback after udp connection was made."""
-            self.transport = transport
-
-        def data_received(self, data: bytes) -> None:
-            """Call assigned callback. Callback for datagram received."""
-            raw_socket_logger.debug("Received via tcp: %s", data.hex())
-            self.data_received_callback(data)
-
-        def connection_lost(self, exc: Exception | None) -> None:
-            """Log error. Callback for connection lost."""
-            logger.debug("Closing TCP transport. %s", exc)
-            self.connection_lost_callback()
-
-    __slots__ = ("_buffer", "_connection_lost_cb", "remote_hpai")
+    __slots__ = ("_local_addr", "_stream", "remote_hpai")
 
     def __init__(
         self,
+        xknx: XKNX,
         remote_addr: tuple[str, int],
-        connection_lost_cb: Callable[[], None] | None = None,
     ) -> None:
         """Initialize TCPTransport class."""
+        super().__init__(xknx)
         self.remote_addr = remote_addr
         self.remote_hpai = HPAI(*remote_addr, protocol=HostProtocol.IPV4_TCP)
-
-        self.callbacks = []
-        self._connection_lost_cb = connection_lost_cb
-        self.transport: asyncio.Transport | None = None
-        self._buffer = b""
-
-    def data_received_callback(self, raw: bytes) -> None:
-        """Parse and process KNXIP frame. Callback for having received data over TCP."""
-        if self._buffer:
-            raw = self._buffer + raw
-            self._buffer = b""
-        if not raw:
-            return
-        try:
-            knxipframe, next_frame_part = KNXIPFrame.from_knx(raw)
-        except IncompleteKNXIPFrame:
-            self._buffer = raw
-            raw_socket_logger.debug(
-                "Incomplete KNX/IP frame. Waiting for rest: %s", raw.hex()
-            )
-            return
-        except CouldNotParseKNXIP as couldnotparseknxip:
-            knx_logger.debug(
-                "Unsupported KNXIPFrame from %s: %s in %s",
-                self.remote_hpai,
-                couldnotparseknxip.description,
-                raw.hex(),
-            )
-        else:
-            knx_logger.debug(
-                "Received from %s: %s",
-                self.remote_hpai,
-                knxipframe,
-            )
-            self.handle_knxipframe(knxipframe, self.remote_hpai)
-        # parse data after current KNX/IP frame
-        if next_frame_part:
-            self.data_received_callback(next_frame_part)
+        self._stream: anyio.abc.SocketStream | None = None
+        self._local_addr: tuple[str, int] | None = None
 
     async def connect(self) -> None:
-        """Connect TCP socket."""
-        tcp_transport_factory = TCPTransport.TCPTransportFactory(
-            data_received_callback=self.data_received_callback,
-            connection_lost_callback=self._connection_lost,
-        )
-        loop = asyncio.get_running_loop()
-        (self.transport, _) = await loop.create_connection(
-            lambda: tcp_transport_factory,
-            host=self.remote_hpai.ip_addr,
-            port=self.remote_hpai.port,
-        )
+        """Connect the TCP socket and start the reader task."""
+        try:
+            self._stream = await anyio.connect_tcp(
+                remote_host=self.remote_hpai.ip_addr,
+                remote_port=self.remote_hpai.port,
+            )
+        except OSError as err:
+            raise CommunicationError(
+                f"Could not connect TCP to {self.remote_addr}: {err}"
+            ) from err
+        sockname = self._stream.extra(anyio.abc.SocketAttribute.local_address)
+        if isinstance(sockname, tuple) and len(sockname) >= 2:
+            self._local_addr = (str(sockname[0]), int(sockname[1]))
+        self._closed = False
+        self.xknx.tg.start_soon(self._reader_task)
 
-    def _connection_lost(self) -> None:
-        """Call assigned callback. Callback for connection lost."""
-        # avoid calling the callback when the transport was stopped intentionally
-        if self.transport is not None:
-            self.stop()
-            if self._connection_lost_cb:
-                self._connection_lost_cb()
+    async def _reader_task(self) -> None:
+        """Read frames from the TCP stream and dispatch them."""
+        assert self._stream is not None
+        buffer = b""
+        try:
+            async for chunk in self._stream:
+                raw_socket_logger.debug("Received via tcp: %s", chunk.hex())
+                buffer += chunk
+                while buffer:
+                    try:
+                        knxipframe, rest = KNXIPFrame.from_knx(buffer)
+                    except IncompleteKNXIPFrame:
+                        raw_socket_logger.debug(
+                            "Incomplete KNX/IP frame. Waiting for rest: %s",
+                            buffer.hex(),
+                        )
+                        break
+                    except CouldNotParseKNXIP as couldnotparseknxip:
+                        knx_logger.debug(
+                            "Unsupported KNXIPFrame from %s: %s in %s",
+                            self.remote_hpai,
+                            couldnotparseknxip.description,
+                            buffer.hex(),
+                        )
+                        buffer = b""
+                        break
+                    knx_logger.debug(
+                        "Received from %s: %s", self.remote_hpai, knxipframe
+                    )
+                    self.handle_knxipframe(knxipframe, self.remote_hpai)
+                    buffer = rest
+        except (anyio.EndOfStream, anyio.ClosedResourceError, OSError) as exc:
+            logger.debug("TCP read loop ended: %s", exc)
+        finally:
+            await self._mark_closed()
 
-    def send(self, knxipframe: KNXIPFrame, addr: tuple[str, int] | None = None) -> None:
-        """Send KNXIPFrame to socket. `addr` is ignored on TCP."""
-        knx_logger.debug(
-            "Sending to %s: %s",
-            self.remote_hpai,
-            knxipframe,
-        )
-        if self.transport is None:
+    def handle_knxipframe(self, knxipframe: KNXIPFrame, source: HPAI) -> None:
+        """Dispatch a received frame. May be overridden by subclasses (secure)."""
+        self._dispatch_frame(knxipframe, source)
+
+    async def _mark_closed(self) -> None:
+        """Mark the transport as closed and tear down the stream."""
+        if self._closed:
+            return
+        self._closed = True
+        if self._stream is not None:
+            try:
+                await self._stream.aclose()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def stop(self) -> None:
+        """Stop the transport. Reader task will exit on stream close."""
+        self._closed = True
+        stream = self._stream
+        if stream is not None:
+            try:
+                # Schedule a closure: ``aclose`` is async but we want this to
+                # be callable from sync contexts. Spawn into the task group if
+                # one is available.
+                try:
+                    tg = self.xknx.tg
+                except AttributeError:
+                    tg = None
+                if tg is not None:
+                    tg.start_soon(stream.aclose)
+                else:  # pragma: no cover - fallback when no tg is around
+                    pass
+            except Exception:  # noqa: BLE001
+                pass
+
+    async def aclose(self) -> None:
+        """Asynchronously close the transport."""
+        self._closed = True
+        if self._stream is not None:
+            try:
+                await self._stream.aclose()
+            except Exception:  # noqa: BLE001
+                pass
+
+    async def send(
+        self, knxipframe: KNXIPFrame, addr: tuple[str, int] | None = None
+    ) -> None:
+        """Send a KNX/IP frame to the connected peer. ``addr`` is ignored on TCP."""
+        knx_logger.debug("Sending to %s: %s", self.remote_hpai, knxipframe)
+        stream = self._stream
+        if stream is None or self._closed:
             raise CommunicationError("Transport not connected")
+        try:
+            await stream.send(knxipframe.to_knx())
+        except (anyio.ClosedResourceError, anyio.BrokenResourceError) as err:
+            raise CommunicationError(f"TCP send failed: {err}") from err
 
-        self.transport.write(knxipframe.to_knx())
+    def getsockname(self) -> tuple[str, int]:
+        """Return the bound local address."""
+        if self._local_addr is None:
+            raise CommunicationError("Transport not connected")
+        return self._local_addr
+
+    def getremote(self) -> str | None:
+        """Return a textual representation of the remote endpoint."""
+        return f"{self.remote_addr[0]}:{self.remote_addr[1]}"
+
+    @property
+    def transport(self) -> object | None:
+        """Compatibility shim - truthiness mirrors socket-alive state."""
+        return None if self._closed or self._stream is None else self._stream

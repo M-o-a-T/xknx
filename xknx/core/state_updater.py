@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-import anyio
+import logging
 from collections.abc import Awaitable, Callable
 from enum import Enum
-import logging
 from typing import TYPE_CHECKING, Any, NamedTuple
+
+import anyio
 
 from xknx.core import XknxConnectionState
 from xknx.remote_value import RemoteValue
@@ -53,7 +54,7 @@ class StateUpdater:
         self.xknx = xknx
         self.started = False
         self._workers: dict[int, _StateTracker] = {}
-        self._semaphore = asyncio.Semaphore(value=parallel_reads)
+        self._semaphore = anyio.Semaphore(parallel_reads)
 
         # used to determine if a RemoteValue shall register a tracker by default
         self.default_use_updater = bool(default_tracker_option)
@@ -140,24 +141,28 @@ class StateUpdater:
         tracker_options: TrackerOptionType = True,
     ) -> None:
         """Register a RemoteValue to initialize its state and/or track for expiration."""
+        xknx = self.xknx
+        semaphore = self._semaphore
 
         async def read_state_mutex() -> None:
             """Schedule to read the state from the KNX bus - one at a time."""
-            async with self._semaphore:
+            async with semaphore:
                 # wait until there is nothing else to send to the bus
-                await self.xknx.telegram_queue.outgoing_queue.join()
+                await xknx.telegram_queue.outgoing_queue.join()
                 logger.debug(
                     "StateUpdater reading %s for %s - %s",
                     remote_value.group_address_state,
                     remote_value.device_name,
                     remote_value.feature_name,
                 )
-                # shield from cancellation so update_received() don't cancel the
-                # ValueReader leaving the telegram_received_cb until next telegram
-                await asyncio.shield(remote_value.read_state(wait_for_result=True))
+                # Shield from cancellation so that ``update_received`` does not
+                # cancel the ValueReader.
+                with anyio.CancelScope(shield=True):
+                    await remote_value.read_state(wait_for_result=True)
 
         tracker_options = self.parse_tracker_options(tracker_options, str(remote_value))
         tracker = _StateTracker(
+            xknx=self.xknx,
             read_state_awaitable=read_state_mutex,
             tracker_options=tracker_options,
         )
@@ -232,40 +237,58 @@ class StateTrackerType(Enum):
 class _StateTracker:
     """Keeps track of the age of the state from one RemoteValue."""
 
-    __slots__ = ("_read_state", "_task", "tracker_type", "update_interval")
+    __slots__ = ("_read_state", "_scope", "tracker_type", "update_interval", "xknx")
 
     def __init__(
         self,
+        xknx: XKNX,
         read_state_awaitable: Callable[[], Awaitable[None]],
         tracker_options: TrackerOptions,
     ) -> None:
         """Initialize StateTracker class."""
+        self.xknx = xknx
         self.tracker_type = tracker_options.tracker_type
         self.update_interval = tracker_options.update_interval_min * 60
         self._read_state = read_state_awaitable
-        self._task: asyncio.Task[None] | None = None
+        self._scope: anyio.CancelScope | None = None
 
     def start(self) -> None:
         """Start StateTracker - read state on call."""
         self.stop()
-        self._task = asyncio.create_task(self._start_init())
+        self.xknx.tg.start_soon(self._run, self._start_init)
+
+    async def _run(self, target: Callable[[], Awaitable[None]]) -> None:
+        """Run ``target`` inside a fresh ``CancelScope`` stored in ``self._scope``."""
+        scope = anyio.CancelScope()
+        self._scope = scope
+        try:
+            with scope:
+                await target()
+        finally:
+            if self._scope is scope:
+                self._scope = None
 
     async def _start_init(self) -> None:
         """Initialize state, start update loop if appropriate."""
         await self._read_state()
         if self.tracker_type is not StateTrackerType.INIT:
-            self.reset()
+            self._restart_loop()
+
+    def _restart_loop(self) -> None:
+        """Start the periodic update loop in a fresh cancel scope."""
+        self.stop()
+        self.xknx.tg.start_soon(self._run, self._update_loop)
 
     def reset(self) -> None:
-        """Start / Restart StateTracker timer - wait for value to expire."""
-        self.stop()
-        self._task = asyncio.create_task(self._update_loop())
+        """Restart StateTracker timer - wait for value to expire."""
+        self._restart_loop()
 
     def stop(self) -> None:
         """Stop StateTracker."""
-        if self._task:
-            self._task.cancel()
-            self._task = None
+        scope = self._scope
+        if scope is not None:
+            self._scope = None
+            scope.cancel()
 
     def update_received(self) -> None:
         """Reset the timer if a telegram was received for a "expire" typed StateUpdater."""
@@ -273,10 +296,7 @@ class _StateTracker:
             self.reset()
 
     async def _update_loop(self) -> None:
-        """Wait for the update_interval to expire. Endless loop for updating states."""
-        # for StateUpdaterType.EXPIRE:
-        #   on successful read the while loop gets canceled when the callback calls update_received()
-        #   when no telegram was received it will try again endlessly
+        """Wait for ``update_interval`` to expire, then read the state again."""
         while True:
             await anyio.sleep(self.update_interval)
             await self._read_state()

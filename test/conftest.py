@@ -1,59 +1,51 @@
 """Conftest for XKNX."""
 
-import anyio
+from __future__ import annotations
+
+import os
+import shutil
+import socket
+import subprocess
 import sys
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass
 from unittest.mock import AsyncMock, Mock, patch
 
+import anyio
 import pytest
 
 from xknx import XKNX
 
 
-class EventLoopClockAdvancer:
-    """Allow advancing of loop time."""
+@pytest.fixture
+def anyio_backend() -> str:
+    """Run async tests on asyncio.
 
-    # thanks to @dermotduffy for his anyio.sleep mock
-    # https://github.com/dermotduffy/hyperion-py/blob/main/tests/client_test.py#L273
+    xknx still has hard dependencies on the running event loop being asyncio
+    (e.g. ``anyio.create_udp_socket`` works on top of asyncio sockets).
+    """
+    return "asyncio"
 
-    __slots__ = ("_base_time", "loop", "offset")
 
-    def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
-        """Initialize."""
-        self.offset = 0.0
-        self._base_time = loop.time
-        self.loop = loop
+class EventLoopClockAdvancer:  # pragma: no cover - legacy compatibility shim
+    """Placeholder shim kept so legacy tests still import.
 
-        # incorporate offset timing into the event loop
-        self.loop.time = self.time  # type: ignore[method-assign]
+    The asyncio→anyio transition replaces direct event-loop manipulation with
+    ``anyio`` based timeouts; tests that need to advance time should be
+    rewritten as end-to-end tests against the ``knxd_server`` fixture.
+    """
 
-    def time(self) -> float:
-        """Return loop time adjusted by offset."""
-        return self._base_time() + self.offset
+    def __init__(self, *_args: object, **_kwargs: object) -> None: ...
 
-    async def _exhaust_callbacks(self) -> None:
-        """Run the loop until all ready callbacks are executed."""
-        while self.loop._ready:  # type: ignore[attr-defined] # noqa: ASYNC110
-            await anyio.sleep(0)
-
-    async def __call__(self, seconds: float) -> None:
-        """Advance time by a given offset in seconds."""
-        # Exhaust all callbacks.
-        await self._exhaust_callbacks()
-
-        if seconds > 0:
-            # advance the clock by the given offset
-            self.offset += seconds
-            # Once the clock is adjusted, new tasks may have just been
-            # scheduled for running in the next pass through the event loop
-            await anyio.sleep(0)
-            await self._exhaust_callbacks()
+    async def __call__(self, _seconds: float) -> None:
+        await anyio.sleep(0)
 
 
 @pytest.fixture
 async def time_travel() -> EventLoopClockAdvancer:
-    """Advance loop time and run callbacks."""
-    event_loop = asyncio.get_running_loop()
-    return EventLoopClockAdvancer(event_loop)
+    """Legacy stub: returns an :class:`EventLoopClockAdvancer` no-op."""
+    return EventLoopClockAdvancer()
 
 
 @pytest.fixture
@@ -77,3 +69,114 @@ skip_3_10 = pytest.mark.skipif(
     sys.version_info < (3, 11),
     reason="requires Python 3.11 or higher",
 )
+
+
+# ---------------------------------------------------------------------------
+# knxd integration fixture
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class KnxdEndpoint:
+    """Connection information for the ``knxd`` fixture."""
+
+    host: str
+    port: int
+    individual_address: str
+    client_address_range: str
+
+
+def _free_udp_port() -> int:
+    """Return a free UDP port suitable for the EIBnet/IP server."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+@pytest.fixture
+def knxd_server(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[KnxdEndpoint]:
+    """Spawn a ``knxd`` daemon as a KNXnet/IP tunnelling server.
+
+    The daemon runs with a ``dummy`` backend so no real KNX hardware is
+    required. The fixture yields a :class:`KnxdEndpoint` describing where to
+    point an XKNX client.
+
+    The fixture is skipped if the ``knxd`` binary is unavailable.
+    """
+    knxd_path = shutil.which("knxd")
+    if knxd_path is None:
+        pytest.skip("knxd binary not installed")
+
+    port = _free_udp_port()
+    # Use a documented test multicast group so we don't collide with running
+    # production knxd instances which typically listen on the default group.
+    multicast_group = "224.0.23.13"
+    server_address = "1.1.128"
+    client_range = "1.1.129:8"
+
+    args = [
+        knxd_path,
+        "-e",
+        server_address,
+        "-E",
+        client_range,
+        "-D",  # discovery
+        "-T",  # tunnelling
+        "-R",  # routing
+        "-S",
+        f"{multicast_group}:{port}",
+        "-b",
+        "dummy:",
+    ]
+
+    log_dir = tmp_path_factory.mktemp("knxd")
+    log_path = log_dir / "knxd.log"
+    with log_path.open("wb") as logfile:
+        proc = subprocess.Popen(  # noqa: S603
+            args,
+            stdout=logfile,
+            stderr=subprocess.STDOUT,
+            close_fds=True,
+            env={**os.environ, "TZ": "UTC"},
+        )
+        # Wait for knxd to bind to the requested port.
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+                probe.settimeout(0.05)
+                try:
+                    probe.bind(("127.0.0.1", port))
+                    bound = True
+                except OSError:
+                    bound = False
+            if not bound:
+                break
+            if proc.poll() is not None:
+                logfile.flush()
+                pytest.fail(
+                    f"knxd exited before binding (rc={proc.returncode}); "
+                    f"see {log_path}"
+                )
+            time.sleep(0.05)
+        else:
+            proc.terminate()
+            proc.wait(timeout=2)
+            pytest.fail(f"knxd did not start listening on {port}; see {log_path}")
+
+        try:
+            yield KnxdEndpoint(
+                host="127.0.0.1",
+                port=port,
+                individual_address=server_address,
+                client_address_range=client_range,
+            )
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=2)

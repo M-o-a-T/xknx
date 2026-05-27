@@ -1,13 +1,25 @@
 """Helper functions for XKNX."""
 
-import sys
+from __future__ import annotations
 
-# Backport of `asyncio.timeout` to be able to replace `asyncio.wait_for`
-# in py3.9 and py3.10 see https://github.com/python/cpython/pull/98518
-if sys.version_info[:2] < (3, 11):
-    from async_timeout import timeout as asyncio_timeout
-else:
-    from asyncio import timeout as asyncio_timeout
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+import anyio
 
 
-__all__ = ["asyncio_timeout"]
+@asynccontextmanager
+async def anyio_timeout(delay: float | None) -> AsyncIterator[anyio.CancelScope]:
+    """Async context manager that raises ``TimeoutError`` after ``delay`` seconds.
+
+    A thin async wrapper around :func:`anyio.fail_after`.
+    """
+    with anyio.fail_after(delay) as scope:
+        yield scope
+
+
+# Backwards-compatible alias used while the asyncio→anyio migration is in progress.
+asyncio_timeout = anyio_timeout
+
+
+__all__ = ["anyio_timeout", "asyncio_timeout"]

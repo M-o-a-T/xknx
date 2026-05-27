@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import anyio
 from collections.abc import AsyncGenerator
-from functools import partial
 import logging
 from typing import TYPE_CHECKING
 
@@ -225,18 +224,17 @@ class GatewayScanner:
     async def async_scan(self) -> AsyncGenerator[GatewayDescriptor, None]:
         """Search and yield found gateways."""
         queue: _Queue[GatewayDescriptor | None] = _Queue()
-        scan_task = asyncio.create_task(self._scan(queue=queue))
-        try:
-            while True:
-                gateway = await queue.get()
-                if gateway is None:
-                    return
-                yield gateway
-        finally:
-            # cleanup after GeneratorExit or XKNXExceptions
-            if not scan_task.done():
-                scan_task.cancel()
-            await scan_task  # to bubble up exceptions
+
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(self._scan, queue)
+            try:
+                while True:
+                    gateway = await queue.get()
+                    if gateway is None:
+                        return
+                    yield gateway
+            finally:
+                tg.cancel_scope.cancel()
 
     async def _scan(
         self, queue: _Queue[GatewayDescriptor | None] | None = None
@@ -254,33 +252,46 @@ class GatewayScanner:
         logger.debug("Searching on %s / %s", interface_name, local_ip)
 
         udp_transport = UDPTransport(
+            xknx=self.xknx,
             local_addr=(local_ip, 0),
             remote_addr=(self.xknx.multicast_group, self.xknx.multicast_port),
         )
-        udp_transport.register_callback(
-            partial(self._response_rec_callback, interface=interface_name, queue=queue),
-            [
-                KNXIPServiceType.SEARCH_RESPONSE,
-                KNXIPServiceType.SEARCH_RESPONSE_EXTENDED,
-            ],
-        )
         try:
-            await self._send_search_requests(udp_transport=udp_transport)
-            async with asyncio_timeout(self.timeout_in_seconds):
-                await self._response_received_event.wait()
-        except asyncio.TimeoutError:
-            pass
-        except anyio.get_cancelled_exc_class():
-            pass
+            await udp_transport.connect()
+        except Exception:
+            if queue is not None:
+                queue.put_nowait(None)
+            raise
+        try:
+            async with udp_transport.filter(
+                [
+                    KNXIPServiceType.SEARCH_RESPONSE,
+                    KNXIPServiceType.SEARCH_RESPONSE_EXTENDED,
+                ]
+            ) as stream:
+                await self._send_search_requests(udp_transport=udp_transport)
+                try:
+                    async with anyio_timeout(self.timeout_in_seconds):
+                        async for frame, source in stream:
+                            self._handle_response(
+                                frame,
+                                source,
+                                udp_transport,
+                                interface=interface_name,
+                                queue=queue,
+                            )
+                            if self._response_received_event.is_set():
+                                return
+                except TimeoutError:
+                    pass
         finally:
-            udp_transport.stop()
+            await udp_transport.aclose()
             if queue is not None:
                 queue.put_nowait(None)
 
     @staticmethod
     async def _send_search_requests(udp_transport: UDPTransport) -> None:
         """Send search requests on a specific interface."""
-        await udp_transport.connect()
         discovery_endpoint = HPAI(*udp_transport.getsockname())
         # send SearchRequestExtended requesting needed DIBs
         search_request_extended = SearchRequestExtended(
@@ -296,12 +307,12 @@ class GatewayScanner:
                 )
             ],
         )
-        udp_transport.send(KNXIPFrame.init_from_body(search_request_extended))
+        await udp_transport.send(KNXIPFrame.init_from_body(search_request_extended))
         # send SearchRequest for Core-V1 devices
         search_request = SearchRequest(discovery_endpoint=discovery_endpoint)
-        udp_transport.send(KNXIPFrame.init_from_body(search_request))
+        await udp_transport.send(KNXIPFrame.init_from_body(search_request))
 
-    def _response_rec_callback(
+    def _handle_response(
         self,
         knx_ip_frame: KNXIPFrame,
         source: HPAI,
@@ -309,7 +320,7 @@ class GatewayScanner:
         interface: str = "",
         queue: _Queue[GatewayDescriptor | None] | None = None,
     ) -> None:
-        """Verify and handle knxipframe. Callback from internal udp_transport."""
+        """Verify and handle a received SearchResponse frame."""
         if not isinstance(knx_ip_frame.body, SearchResponse | SearchResponseExtended):
             logger.warning("Could not understand knxipframe")
             return

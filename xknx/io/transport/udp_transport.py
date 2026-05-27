@@ -1,22 +1,28 @@
 """
-UDPTransport is an abstraction for handling the complete UDP io.
+UDPTransport is an abstraction for handling a KNX/IP connection over UDP.
 
-The module is build upon asyncio udp functions.
-Due to lame support of UDP multicast within asyncio some special treatment for multicast is necessary.
+A reader task continuously receives UDP datagrams, parses them into
+``KNXIPFrame`` objects and dispatches them to interested consumers via
+:meth:`KNXIPTransport.filter`.
 """
 
 from __future__ import annotations
 
-import anyio
-from collections.abc import Callable
 import logging
 import socket
 import sys
+from typing import TYPE_CHECKING
+
+import anyio
+import anyio.abc
 
 from xknx.exceptions import CommunicationError, CouldNotParseKNXIP
 from xknx.knxip import HPAI, KNXIPFrame
 
 from .ip_transport import KNXIPTransport
+
+if TYPE_CHECKING:
+    from xknx.xknx import XKNX
 
 raw_socket_logger = logging.getLogger("xknx.raw_socket")
 logger = logging.getLogger("xknx.log")
@@ -26,93 +32,40 @@ knx_logger = logging.getLogger("xknx.knx")
 class UDPTransport(KNXIPTransport):
     """Class for handling (sending and receiving) UDP packets."""
 
-    class UDPTransportFactory(asyncio.DatagramProtocol):
-        """Abstraction for managing the asyncio-udp transports."""
-
-        __slots__ = ("data_received_callback", "transport")
-
-        def __init__(
-            self, data_received_callback: Callable[[bytes, tuple[str, int]], None]
-        ) -> None:
-            """Initialize UDPTransportFactory class."""
-            self.transport: asyncio.BaseTransport | None = None
-            self.data_received_callback = data_received_callback
-
-        def connection_made(self, transport: asyncio.BaseTransport) -> None:
-            """Assign transport. Callback after udp connection was made."""
-            self.transport = transport
-
-        def datagram_received(self, data: bytes, addr: tuple[str, int]) -> None:
-            """Call assigned callback. Callback for datagram received."""
-            raw_socket_logger.debug("Received from %s: %s", addr, data.hex())
-            self.data_received_callback(data, addr)
-
-        def error_received(self, exc: Exception) -> None:
-            """Call when a send or receive operation raises an OSError."""
-            logger.warning("Error received: %s", exc)
-
-        def connection_lost(self, exc: Exception | None) -> None:
-            """Log error. Callback for connection lost."""
-            logger.debug("Closing UDP transport.")
-
     __slots__ = (
+        "_local_addr_assigned",
+        "_main_socket",
+        "_multicast_socket",
         "local_addr",
-        "local_addr_assigned",
         "multicast",
-        "multicast_listener",
     )
 
     def __init__(
         self,
+        xknx: XKNX,
         local_addr: tuple[str, int],
         remote_addr: tuple[str, int],
         multicast: bool = False,
     ) -> None:
         """Initialize UDPTransport class."""
+        super().__init__(xknx)
         if not isinstance(local_addr, tuple):
-            raise TypeError()
+            raise TypeError("local_addr must be a tuple")
         if not isinstance(remote_addr, tuple):
-            raise TypeError()
+            raise TypeError("remote_addr must be a tuple")
         self.local_addr = local_addr
         self.remote_addr = remote_addr
         self.multicast = multicast
 
-        self.callbacks = []
-        self.local_addr_assigned: tuple[str, int] | None = None
-        self.transport: asyncio.DatagramTransport | None = None
-        self.multicast_listener: asyncio.DatagramTransport | None = None
-
-    def data_received_callback(self, raw: bytes, source: tuple[str, int]) -> None:
-        """Parse and process KNXIP frame. Callback for having received an UDP packet."""
-        if self.multicast and source == self.local_addr_assigned:
-            raw_socket_logger.debug("Discarded echoed datagram")
-            return
-
-        if raw:
-            try:
-                knxipframe, _ = KNXIPFrame.from_knx(raw)
-            except CouldNotParseKNXIP as couldnotparseknxip:
-                knx_logger.debug(
-                    "Unsupported KNXIPFrame from %s:%s: %s in %s",
-                    source[0],
-                    source[1],
-                    couldnotparseknxip.description,
-                    raw.hex(),
-                )
-            else:
-                knx_logger.debug(
-                    "Received from %s:%s: %s",
-                    source[0],
-                    source[1],
-                    knxipframe,
-                )
-                self.handle_knxipframe(knxipframe, HPAI(*source))
+        self._main_socket: anyio.abc.UDPSocket | None = None
+        self._multicast_socket: anyio.abc.UDPSocket | None = None
+        self._local_addr_assigned: tuple[str, int] | None = None
 
     @staticmethod
     def create_multicast_sock(
         own_ip: str, remote_addr: tuple[str, int]
     ) -> socket.socket:
-        """Create UDP multicast socket."""
+        """Create a UDP multicast socket bound for receiving."""
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.setblocking(False)
@@ -128,12 +81,8 @@ class UDPTransport(KNXIPTransport):
         sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
 
         if sys.platform == "win32":
-            # '' represents INADDR_ANY
             sock.bind(("", remote_addr[1]))
         elif sys.platform == "darwin":
-            # allows multiple sockets to the same port by multiple processes
-            # behaves like SO_REUSEADDR for bind for INADDR_ANY
-            # (GatewayScanner opens multiple sockets)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
             sock.bind(("", remote_addr[1]))
         else:
@@ -142,47 +91,129 @@ class UDPTransport(KNXIPTransport):
         return sock
 
     async def connect(self) -> None:
-        """Connect UDP socket. Open UDP port and build multicast socket if necessary."""
-        loop = asyncio.get_running_loop()
-        udp_transport_factory = UDPTransport.UDPTransportFactory(
-            data_received_callback=self.data_received_callback,
-        )
+        """Open the UDP socket(s) and start the reader task(s)."""
         if self.multicast:
-            sock = UDPTransport.create_multicast_sock(
+            raw_sock = UDPTransport.create_multicast_sock(
                 self.local_addr[0], self.remote_addr
             )
-            (self.multicast_listener, _) = await loop.create_datagram_endpoint(
-                lambda: udp_transport_factory,
-                sock=sock,
+            self._multicast_socket = await anyio.abc.UDPSocket.from_socket(raw_sock)
+
+        # Plain UDP socket bound to ``local_addr``.
+        local_host, local_port = self.local_addr
+        if not local_host:
+            local_host = "0.0.0.0"
+        try:
+            self._main_socket = await anyio.create_udp_socket(
+                family=socket.AF_INET,
+                local_host=local_host,
+                local_port=local_port,
+                reuse_port=False,
             )
+        except OSError as err:
+            raise CommunicationError(
+                f"Could not bind UDP socket {self.local_addr}: {err}"
+            ) from err
+        sockname = self._main_socket.extra(anyio.abc.SocketAttribute.local_address)
+        if isinstance(sockname, tuple) and len(sockname) >= 2:
+            self._local_addr_assigned = (str(sockname[0]), int(sockname[1]))
 
-        (self.transport, _) = await loop.create_datagram_endpoint(
-            lambda: udp_transport_factory,
-            local_addr=self.local_addr,
-        )
-        self.local_addr_assigned = self.getsockname()
+        self._closed = False
+        self.xknx.tg.start_soon(self._reader_task, self._main_socket)
+        if self._multicast_socket is not None:
+            self.xknx.tg.start_soon(self._reader_task, self._multicast_socket)
 
-    def send(self, knxipframe: KNXIPFrame, addr: tuple[str, int] | None = None) -> None:
-        """Send KNXIPFrame to socket."""
+    async def _reader_task(self, sock: anyio.abc.UDPSocket) -> None:
+        """Receive datagrams on ``sock`` and dispatch them."""
+        try:
+            while True:
+                data, addr = await sock.receive()
+                source = (str(addr[0]), int(addr[1]))
+                raw_socket_logger.debug("Received from %s: %s", source, data.hex())
+                if self.multicast and source == self._local_addr_assigned:
+                    raw_socket_logger.debug("Discarded echoed datagram")
+                    continue
+                if not data:
+                    continue
+                try:
+                    knxipframe, _ = KNXIPFrame.from_knx(data)
+                except CouldNotParseKNXIP as couldnotparseknxip:
+                    knx_logger.debug(
+                        "Unsupported KNXIPFrame from %s:%s: %s in %s",
+                        source[0],
+                        source[1],
+                        couldnotparseknxip.description,
+                        data.hex(),
+                    )
+                    continue
+                knx_logger.debug(
+                    "Received from %s:%s: %s", source[0], source[1], knxipframe
+                )
+                self.handle_knxipframe(knxipframe, HPAI(*source))
+        except (anyio.EndOfStream, anyio.ClosedResourceError, OSError) as exc:
+            logger.debug("UDP read loop ended: %s", exc)
+
+    def handle_knxipframe(self, knxipframe: KNXIPFrame, source: HPAI) -> None:
+        """Dispatch a received frame. May be overridden by subclasses (secure)."""
+        self._dispatch_frame(knxipframe, source)
+
+    async def send(
+        self, knxipframe: KNXIPFrame, addr: tuple[str, int] | None = None
+    ) -> None:
+        """Send a KNX/IP frame."""
         _addr = addr or self.remote_addr
         knx_logger.debug("Sending to %s:%s: %s", _addr[0], _addr[1], knxipframe)
-        if self.transport is None:
+        sock = self._main_socket
+        if sock is None or self._closed:
             raise CommunicationError("Transport not connected")
-
-        if self.multicast:
-            if addr is not None:
-                logger.warning(
-                    "Multicast send to specific address is invalid. %s",
-                    knxipframe,
-                )
-            self.transport.sendto(knxipframe.to_knx(), self.remote_addr)
-        else:
-            self.transport.sendto(knxipframe.to_knx(), addr=_addr)
+        if self.multicast and addr is not None:
+            logger.warning(
+                "Multicast send to specific address is invalid. %s", knxipframe
+            )
+            _addr = self.remote_addr
+        try:
+            await sock.sendto(knxipframe.to_knx(), _addr[0], _addr[1])
+        except (anyio.ClosedResourceError, anyio.BrokenResourceError) as err:
+            raise CommunicationError(f"UDP send failed: {err}") from err
 
     def stop(self) -> None:
-        """Stop socket."""
-        if self.multicast_listener is not None:
-            self.multicast_listener.close()
-            self.multicast_listener = None
+        """Stop the transport."""
+        self._closed = True
+        try:
+            tg = self.xknx.tg
+        except AttributeError:
+            tg = None
+        for sock in (self._multicast_socket, self._main_socket):
+            if sock is None:
+                continue
+            if tg is not None:
+                tg.start_soon(sock.aclose)
+        self._multicast_socket = None
+        self._main_socket = None
 
-        return super().stop()
+    async def aclose(self) -> None:
+        """Asynchronously close the transport."""
+        self._closed = True
+        for sock in (self._multicast_socket, self._main_socket):
+            if sock is None:
+                continue
+            try:
+                await sock.aclose()
+            except Exception:  # noqa: BLE001
+                pass
+        self._multicast_socket = None
+        self._main_socket = None
+
+    def getsockname(self) -> tuple[str, int]:
+        """Return the bound local address."""
+        if self._local_addr_assigned is None:
+            raise CommunicationError("Transport not connected")
+        return self._local_addr_assigned
+
+    def getremote(self) -> str | None:
+        """Return a textual representation of the remote endpoint."""
+        return f"{self.remote_addr[0]}:{self.remote_addr[1]}"
+
+    @property
+    def transport(self) -> object | None:
+        """Truthiness mirrors socket-alive state."""
+        return None if self._closed or self._main_socket is None else self._main_socket

@@ -107,7 +107,7 @@ output-format = "colorized"
 
 
 [tool.pytest]
-addopts = ["--durations=10"]
+addopts = ["--durations=10", "-p", "no:rerunfailures"]
 testpaths = ["test"]
 # pytest-asyncio settings
 asyncio_mode = "auto"

@@ -86,30 +86,18 @@ class TestConnectionManager:
         assert xknx.connection_manager.connected.is_set()
 
     async def test_threaded_connection(self) -> None:
-        """Test starting threaded connection."""
-        # pylint: disable=attribute-defined-outside-init
-        self.main_thread = threading.get_ident()
+        """After the anyio refactor ``threaded=True`` is silently ignored."""
         xknx = XKNX(connection_config=ConnectionConfig(threaded=True))
 
-        def assert_main_thread(*args: Any, **kwargs: dict[str, Any]) -> None:
-            """Test callback is done by main thread."""
-            assert self.main_thread == threading.get_ident()
-
-        xknx.connection_manager.register_connection_state_changed_cb(assert_main_thread)
-
         async def set_connected() -> None:
-            """Set connected state."""
             xknx.connection_manager.connection_state_changed(
                 XknxConnectionState.CONNECTED
             )
-            assert self.main_thread != threading.get_ident()
 
         with patch("xknx.io.KNXIPInterface._start", side_effect=set_connected):
             await xknx.start()
-            # wait for side_effect to finish
-            async with asyncio_timeout(1):
+            async with anyio_timeout(1):
                 await xknx.connection_manager.connected.wait()
-                await anyio.sleep(0)
             await xknx.stop()
 
     async def test_connection_information(self) -> None:

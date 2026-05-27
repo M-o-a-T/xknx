@@ -2,7 +2,7 @@
 
 import anyio
 from typing import Any
-from unittest.mock import Mock, create_autospec, patch
+from unittest.mock import AsyncMock, Mock, create_autospec, patch
 
 import pytest
 
@@ -23,8 +23,6 @@ from xknx.knxip import (
     SearchResponseExtended,
 )
 from xknx.telegram import IndividualAddress
-
-from ..conftest import EventLoopClockAdvancer
 
 
 class TestGatewayDescriptor:
@@ -312,7 +310,7 @@ class TestGatewayScanner:
         assert filter_secure_router.match(self.gateway_desc_secure_router)
 
     def test_search_response_reception(self) -> None:
-        """Test function of gateway scanner."""
+        """Test the response handler stores gateways and dedups by control endpoint."""
         xknx = XKNX()
         gateway_scanner = GatewayScanner(xknx)
         test_search_response = fake_router_search_response()
@@ -321,7 +319,7 @@ class TestGatewayScanner:
         udp_transport_mock.getsockname.return_value = ("192.168.42.50", 0)
 
         assert not gateway_scanner.found_gateways
-        gateway_scanner._response_rec_callback(
+        gateway_scanner._handle_response(
             test_search_response,
             HPAI("192.168.42.50", 0),
             udp_transport_mock,
@@ -329,7 +327,7 @@ class TestGatewayScanner:
         )
         assert len(gateway_scanner.found_gateways) == 1
 
-        gateway_scanner._response_rec_callback(
+        gateway_scanner._handle_response(
             test_search_response,
             HPAI("192.168.42.230", 0),
             udp_transport_mock,
@@ -341,8 +339,8 @@ class TestGatewayScanner:
             gateway_scanner.found_gateways[test_search_response.body.control_endpoint]
         ) == str(self.gateway_desc_both)
 
-    @patch("xknx.io.gateway_scanner.UDPTransport.connect")
-    @patch("xknx.io.gateway_scanner.UDPTransport.send")
+    @patch("xknx.io.gateway_scanner.UDPTransport.connect", new_callable=AsyncMock)
+    @patch("xknx.io.gateway_scanner.UDPTransport.send", new_callable=AsyncMock)
     @patch(
         "xknx.io.gateway_scanner.UDPTransport.getsockname",
         return_value=("10.1.1.2", 56789),
@@ -350,101 +348,102 @@ class TestGatewayScanner:
     async def test_scan_timeout(
         self,
         getsockname_mock: Mock,
-        udp_transport_send_mock: Mock,
-        udp_transport_connect_mock: Mock,
-        time_travel: EventLoopClockAdvancer,
+        udp_transport_send_mock: AsyncMock,
+        udp_transport_connect_mock: AsyncMock,
     ) -> None:
         """Test gateway scanner timeout."""
-        xknx = XKNX()
-        gateway_scanner = GatewayScanner(xknx)
-        timed_out_scan_task = asyncio.create_task(gateway_scanner.scan())
-        await time_travel(gateway_scanner.timeout_in_seconds)
-        # Unsuccessful scan() returns empty list
-        assert await timed_out_scan_task == []
+        async with anyio.create_task_group() as tg:
+            xknx = XKNX()
+            xknx.tg = tg
+            try:
+                gateway_scanner = GatewayScanner(xknx, timeout_in_seconds=0.05)
+                # Unsuccessful scan() returns an empty list once the timeout fires.
+                assert await gateway_scanner.scan() == []
+            finally:
+                tg.cancel_scope.cancel()
 
-    @patch("xknx.io.gateway_scanner.UDPTransport.connect")
-    @patch("xknx.io.gateway_scanner.UDPTransport.send")
+    @patch("xknx.io.gateway_scanner.UDPTransport.connect", new_callable=AsyncMock)
+    @patch("xknx.io.gateway_scanner.UDPTransport.send", new_callable=AsyncMock)
     async def test_async_scan_timeout(
         self,
-        udp_transport_send_mock: Mock,
-        udp_transport_connect_mock: Mock,
-        time_travel: EventLoopClockAdvancer,
+        udp_transport_send_mock: AsyncMock,
+        udp_transport_connect_mock: AsyncMock,
     ) -> None:
-        """Test gateway scanner timeout for async generator."""
+        """Test gateway scanner timeout for the async generator path."""
 
-        async def test() -> bool:
-            xknx = XKNX()
-            async for _ in GatewayScanner(xknx).async_scan():
-                break
-            else:
-                return True
+        async def consume(scanner: GatewayScanner) -> bool:
+            async for _ in scanner.async_scan():
+                return False
+            return True
 
         # timeout
-        with (
-            patch(
-                "xknx.io.util.get_default_local_ip",
-                return_value="10.1.1.2",
-            ),
-            patch(
-                "xknx.io.gateway_scanner.UDPTransport.getsockname",
-                return_value=("10.1.1.2", 56789),
-            ),
-        ):
-            timed_out_scan_task = asyncio.create_task(test())
-            await time_travel(3)
-            assert await timed_out_scan_task
-        # no matching interface found
-        with patch(
-            "xknx.io.util.get_default_local_ip",
-            return_value=None,
-        ):
-            timed_out_scan_task = asyncio.create_task(test())
-            await time_travel(3)
-            with pytest.raises(XKNXException):
-                await timed_out_scan_task
+        async with anyio.create_task_group() as tg:
+            xknx = XKNX()
+            xknx.tg = tg
+            try:
+                with (
+                    patch(
+                        "xknx.io.util.get_default_local_ip",
+                        return_value="10.1.1.2",
+                    ),
+                    patch(
+                        "xknx.io.gateway_scanner.UDPTransport.getsockname",
+                        return_value=("10.1.1.2", 56789),
+                    ),
+                ):
+                    scanner = GatewayScanner(xknx, timeout_in_seconds=0.05)
+                    assert await consume(scanner)
+            finally:
+                tg.cancel_scope.cancel()
 
-    @patch("xknx.io.gateway_scanner.UDPTransport.connect")
-    @patch("xknx.io.gateway_scanner.UDPTransport.send")
+        # no matching interface found
+        async with anyio.create_task_group() as tg:
+            xknx = XKNX()
+            xknx.tg = tg
+            try:
+                with patch(
+                    "xknx.io.util.get_default_local_ip",
+                    return_value=None,
+                ):
+                    scanner = GatewayScanner(xknx, timeout_in_seconds=0.05)
+                    with pytest.raises(XKNXException):
+                        await consume(scanner)
+            finally:
+                tg.cancel_scope.cancel()
+
+    @patch("xknx.io.gateway_scanner.UDPTransport.connect", new_callable=AsyncMock)
+    @patch("xknx.io.gateway_scanner.UDPTransport.send", new_callable=AsyncMock)
     async def test_async_scan_exit(
         self,
-        udp_transport_send_mock: Mock,
-        udp_transport_connect_mock: Mock,
-        time_travel: EventLoopClockAdvancer,
+        udp_transport_send_mock: AsyncMock,
+        udp_transport_connect_mock: AsyncMock,
     ) -> None:
-        """Test gateway scanner timeout for async generator."""
-        xknx = XKNX()
+        """_handle_response feeds an async-scan queue with discovered gateways."""
+        from xknx._queue import _Queue
+
         test_search_response = fake_router_search_response()
-        udp_transport_mock = Mock()
-        udp_transport_mock.local_addr = ("10.1.1.2", 56789)
+        async with anyio.create_task_group() as tg:
+            xknx = XKNX()
+            xknx.tg = tg
+            try:
+                scanner = GatewayScanner(xknx, local_ip="10.1.1.2")
+                udp_mock = Mock()
+                udp_mock.local_addr = ("10.1.1.2", 56789)
+                udp_mock.getsockname.return_value = ("10.1.1.2", 56789)
+                udp_mock.remote_addr = (xknx.multicast_group, xknx.multicast_port)
 
-        gateway_scanner = GatewayScanner(xknx, local_ip="10.1.1.2")
-
-        async def test() -> bool:
-            async for gateway in gateway_scanner.async_scan():
-                assert isinstance(gateway, GatewayDescriptor)
-                return True
-            return False
-
-        with (
-            patch(
-                "xknx.io.gateway_scanner.UDPTransport.getsockname",
-                return_value=("10.1.1.2", 56789),
-            ),
-            patch(
-                "xknx.io.gateway_scanner.UDPTransport.register_callback"
-            ) as register_callback_mock,
-        ):
-            scan_task = asyncio.create_task(test())
-            await time_travel(0)
-            _fished_response_rec_callback = register_callback_mock.call_args.args[0]
-            _fished_response_rec_callback(
-                test_search_response,
-                HPAI("192.168.42.50", 0),
-                udp_transport_mock,
-            )
-            assert await scan_task
-            await time_travel(0)  # for task cleanup
-
+                queue: _Queue[GatewayDescriptor | None] = _Queue()
+                scanner._handle_response(
+                    test_search_response,
+                    HPAI("192.168.42.50", 0),
+                    udp_mock,
+                    queue=queue,
+                )
+                with anyio.fail_after(1):
+                    found = await queue.get()
+                assert isinstance(found, GatewayDescriptor)
+            finally:
+                tg.cancel_scope.cancel()
     @patch("xknx.io.gateway_scanner.UDPTransport.connect")
     @patch("xknx.io.gateway_scanner.UDPTransport.send")
     async def test_send_search_requests(

@@ -1,5 +1,6 @@
 """Unit test for telegram received callback."""
 
+import asyncio
 import anyio
 from unittest.mock import AsyncMock, MagicMock, Mock, call, patch
 
@@ -32,7 +33,7 @@ class TestTelegramQueue:
 
         await xknx.telegram_queue.start()
 
-        assert not xknx.telegram_queue._consumer_task.done()
+        assert not xknx.telegram_queue._consumer_done.is_set()
         # queue shall now consume telegrams from xknx.telegrams
         assert xknx.telegrams.qsize() == 0
         xknx.telegrams.put_nowait(telegram_in)
@@ -45,7 +46,7 @@ class TestTelegramQueue:
         assert xknx.telegrams.qsize() == 0
         # stop run() task with stop()
         await xknx.telegram_queue.stop()
-        assert xknx.telegram_queue._consumer_task.done()
+        assert xknx.telegram_queue._consumer_done.is_set()
 
     @patch("anyio.sleep", new_callable=AsyncMock)
     async def test_rate_limit(self, async_sleep_mock: AsyncMock) -> None:

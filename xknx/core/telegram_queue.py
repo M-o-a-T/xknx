@@ -82,7 +82,6 @@ class TelegramQueue:
         "_consumer_done",
         "_data_secure_group_key_issue_cbs",
         "_outgoing_done",
-        "_rate_limiter_deadline",
         "outgoing_queue",
         "telegram_received_cbs",
         "xknx",
@@ -97,7 +96,6 @@ class TelegramQueue:
         self.outgoing_queue: _Queue[Telegram | None] = _Queue()
         self._consumer_done: anyio.Event | None = None
         self._outgoing_done: anyio.Event | None = None
-        self._rate_limiter_deadline: float | None = None
 
     def register_telegram_received_cb(
         self,
@@ -199,13 +197,7 @@ class TelegramQueue:
             if self.xknx.rate_limit and not isinstance(
                 telegram.destination_address, InternalGroupAddress
             ):
-                now = anyio.current_time()
-                if (
-                    self._rate_limiter_deadline is not None
-                    and self._rate_limiter_deadline > now
-                ):
-                    await anyio.sleep(self._rate_limiter_deadline - now)
-                self._rate_limiter_deadline = anyio.current_time() + 1 / self.xknx.rate_limit
+                await anyio.sleep(1 / self.xknx.rate_limit)
 
             try:
                 await self.process_telegram_outgoing(telegram)

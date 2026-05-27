@@ -1,8 +1,9 @@
 """Test management handling."""
 
-import anyio
+import asyncio
 from unittest.mock import AsyncMock, call, patch
 
+import anyio
 import pytest
 
 from xknx import XKNX

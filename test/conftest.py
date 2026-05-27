@@ -28,24 +28,49 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
-class EventLoopClockAdvancer:  # pragma: no cover - legacy compatibility shim
-    """Placeholder shim kept so legacy tests still import.
+class EventLoopClockAdvancer:
+    """Advance the asyncio event loop's monotonic clock to fast-forward sleeps.
 
-    The asyncio→anyio transition replaces direct event-loop manipulation with
-    ``anyio`` based timeouts; tests that need to advance time should be
-    rewritten as end-to-end tests against the ``knxd_server`` fixture.
+    Adapted from the original asyncio-based implementation; works because the
+    anyio asyncio backend ultimately uses ``loop.time()`` for its deadlines.
     """
 
-    def __init__(self, *_args: object, **_kwargs: object) -> None: ...
+    __slots__ = ("_base_time", "loop", "offset")
 
-    async def __call__(self, _seconds: float) -> None:
-        await anyio.sleep(0)
+    def __init__(self, loop: object) -> None:
+        import asyncio  # local import to avoid pulling asyncio in unconditionally
+
+        if loop is None:
+            loop = asyncio.get_running_loop()
+        self.loop = loop
+        self.offset = 0.0
+        self._base_time = loop.time  # type: ignore[attr-defined]
+        # incorporate the offset into loop.time so anyio's clock follows along
+        self.loop.time = self.time  # type: ignore[attr-defined,method-assign]
+
+    def time(self) -> float:
+        return self._base_time() + self.offset  # type: ignore[no-any-return]
+
+    async def _exhaust_callbacks(self) -> None:
+        # ``_ready`` is a private asyncio implementation detail but used by
+        # the original implementation as well.
+        while getattr(self.loop, "_ready", []):  # noqa: ASYNC110
+            await anyio.sleep(0)
+
+    async def __call__(self, seconds: float) -> None:
+        await self._exhaust_callbacks()
+        if seconds > 0:
+            self.offset += seconds
+            await anyio.sleep(0)
+            await self._exhaust_callbacks()
 
 
 @pytest.fixture
 async def time_travel() -> EventLoopClockAdvancer:
-    """Legacy stub: returns an :class:`EventLoopClockAdvancer` no-op."""
-    return EventLoopClockAdvancer()
+    """Fast-forward the asyncio event loop clock."""
+    import asyncio
+
+    return EventLoopClockAdvancer(asyncio.get_running_loop())
 
 
 @pytest.fixture

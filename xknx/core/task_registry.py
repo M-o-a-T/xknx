@@ -57,12 +57,18 @@ class Task:
         """Start a task. Shall be called by TaskRegistry.start_task()."""
         if self.xknx is None:
             raise RuntimeError("Task must be registered before start().")
+        # Create the cancel scope synchronously so ``done()`` reflects the
+        # ``started`` state even before the scheduled coroutine has actually
+        # been entered.
+        self._scope = anyio.CancelScope()
         self.xknx.tg.start_soon(self._run, name=self.name)
 
     async def _run(self) -> None:
-        """Run the task body inside a fresh cancel scope."""
-        scope = anyio.CancelScope()
-        self._scope = scope
+        """Run the task body inside the cancel scope created by ``_start``."""
+        scope = self._scope
+        if scope is None:
+            # ``cancel()`` was called before we got to run
+            return
         try:
             with scope:
                 await self._start_internal()

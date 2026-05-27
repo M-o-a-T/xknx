@@ -106,15 +106,17 @@ class TestDataSecure:
             payload=apci.GroupValueRead(),
         )
 
-        task = asyncio.create_task(self.xknx.cemi_handler.send_telegram(test_telegram))
-        await anyio.sleep(0)
-        # Frame is passed to DataSecure class. Encryption is not tested here.
-        mock_ds_outgoing_cemi.assert_called_once()
-        assert isinstance(
-            mock_ds_outgoing_cemi.call_args.kwargs["cemi_data"], CEMILData
-        )
-        self.xknx.cemi_handler._l_data_confirmation_event.set()
-        await task
+        async with anyio.create_task_group() as send_tg:
+            send_tg.start_soon(
+                self.xknx.cemi_handler.send_telegram, test_telegram
+            )
+            await anyio.sleep(0)
+            # Frame is passed to DataSecure class. Encryption is not tested here.
+            mock_ds_outgoing_cemi.assert_called_once()
+            assert isinstance(
+                mock_ds_outgoing_cemi.call_args.kwargs["cemi_data"], CEMILData
+            )
+            self.xknx.cemi_handler._l_data_confirmation_event.set()
 
         # Incoming
         test_cemi = CEMIFrame(

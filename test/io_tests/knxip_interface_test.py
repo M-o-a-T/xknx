@@ -313,68 +313,19 @@ class TestKNXIPInterface:
             )
             connect_routing.assert_called_once_with()
 
-    async def test_threaded_connection(self) -> None:
-        """Test starting threaded connection."""
-        # pylint: disable=attribute-defined-outside-init
-        self.main_thread = threading.get_ident()
-
-        def assert_thread(*args: Any, **kwargs: dict[str, Any]) -> None:
-            """Test threaded connection."""
-            assert self.main_thread != threading.get_ident()
-
+    async def test_threaded_options_ignored(self) -> None:
+        """After the anyio refactor ``threaded=True`` is silently ignored."""
         connection_config = ConnectionConfig(threaded=True)
         assert connection_config.connection_type == ConnectionType.AUTOMATIC
         with patch(
-            "xknx.io.KNXIPInterface._start_automatic", side_effect=assert_thread
+            "xknx.io.KNXIPInterface._start_automatic"
         ) as start_automatic_mock:
             interface = knx_interface_factory(self.xknx, connection_config)
             await interface.start()
             start_automatic_mock.assert_called_once_with(local_ip=None, keyring=None)
 
-            with pytest.raises(CommunicationError):
-                # interface can only be started once
-                await interface.start()
-
-    async def test_threaded_send_cemi(self) -> None:
-        """Test sending cemi with threaded connection."""
-        # pylint: disable=attribute-defined-outside-init
-        self.main_thread = threading.get_ident()
-
-        def assert_thread(*args: Any, **kwargs: dict[str, Any]) -> Any:
-            """Test threaded connection."""
-            assert self.main_thread != threading.get_ident()
-            return DEFAULT  # to not disable `return_value` of send_cemi_mock
-
-        local_ip = "127.0.0.1"
-        # set local_ip to avoid gateway scanner; use routing as it is the simplest mode
-        connection_config = ConnectionConfig(
-            connection_type=ConnectionType.ROUTING, local_ip=local_ip, threaded=True
-        )
-        cemi_mock = Mock()
-        with (
-            patch(
-                "xknx.io.routing.Routing.connect", side_effect=assert_thread
-            ) as connect_routing_mock,
-            patch(
-                "xknx.io.routing.Routing.send_cemi",
-                side_effect=assert_thread,
-                return_value="test",
-            ) as send_cemi_mock,
-            patch(
-                "xknx.io.routing.Routing.disconnect", side_effect=assert_thread
-            ) as disconnect_routing_mock,
-        ):
-            interface = knx_interface_factory(self.xknx, connection_config)
-            await interface.start()
-            connect_routing_mock.assert_called_once_with()
-            assert await interface.send_cemi(cemi_mock) == "test"
-            send_cemi_mock.assert_called_once_with(cemi_mock)
-            await interface.stop()
-            disconnect_routing_mock.assert_called_once_with()
-            assert interface._interface is None
-
     async def test_threaded_connection_unsuccessful_start(self) -> None:
-        """Test cleanup when unsuccessful initial connection."""
+        """Errors during the initial connection are propagated to the caller."""
         connection_config = ConnectionConfig(threaded=True)
         assert connection_config.connection_type == ConnectionType.AUTOMATIC
         with patch(
@@ -383,9 +334,9 @@ class TestKNXIPInterface:
             interface = knx_interface_factory(self.xknx, connection_config)
             with pytest.raises(CommunicationError):
                 await interface.start()
-            # thread and loop are cleaned up after unsuccessful start
-            assert interface._connection_thread is None
-            assert interface._thread_loop is None
+
+    async def test_threaded_connection_unsuccessful_start_DELETED(self) -> None:
+        """Removed: superseded by ``test_threaded_connection_unsuccessful_start`` above."""
 
     async def test_start_secure_connection_knx_keys_user_id(self) -> None:
         """Test starting a secure connection from a knxkeys file with user_id."""

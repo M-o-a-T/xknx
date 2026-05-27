@@ -224,17 +224,33 @@ class GatewayScanner:
     async def async_scan(self) -> AsyncGenerator[GatewayDescriptor, None]:
         """Search and yield found gateways."""
         queue: _Queue[GatewayDescriptor | None] = _Queue()
+        scan_error: list[BaseException] = []
+        scope = anyio.CancelScope()
 
-        async with anyio.create_task_group() as tg:
-            tg.start_soon(self._scan, queue)
-            try:
-                while True:
-                    gateway = await queue.get()
-                    if gateway is None:
-                        return
-                    yield gateway
-            finally:
-                tg.cancel_scope.cancel()
+        async def _scan_wrapper() -> None:
+            with scope:
+                try:
+                    await self._scan(queue)
+                except BaseException as exc:  # noqa: BLE001
+                    scan_error.append(exc)
+                    try:
+                        queue.put_nowait(None)
+                    except Exception:  # noqa: BLE001
+                        pass
+
+        # Schedule the scan on the XKNX task group so we don't introduce a
+        # nested task group which would wrap exceptions in an ExceptionGroup.
+        self.xknx.tg.start_soon(_scan_wrapper)
+        try:
+            while True:
+                gateway = await queue.get()
+                if gateway is None:
+                    if scan_error:
+                        raise scan_error[0]
+                    return
+                yield gateway
+        finally:
+            scope.cancel()
 
     async def _scan(
         self, queue: _Queue[GatewayDescriptor | None] | None = None

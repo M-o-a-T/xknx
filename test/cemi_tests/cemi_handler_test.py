@@ -1,8 +1,9 @@
 """Test for CEMIHandler."""
 
-import anyio
+import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import anyio
 import pytest
 
 from xknx import XKNX

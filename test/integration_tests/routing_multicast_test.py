@@ -54,7 +54,7 @@ async def test_routing_indication_multicast() -> None:
         ),
     ):
         await xknx1.telegrams.put(msg)
-        async with asyncio_timeout(1):
+        async with anyio_timeout(1):
             await data_received.wait()
 
         msg.direction = TelegramDirection.INCOMING

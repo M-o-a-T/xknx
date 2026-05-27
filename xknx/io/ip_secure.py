@@ -569,8 +569,7 @@ class SecureSequenceTimer:
         "_backbone_key",
         "_clock_difference",
         "_expected_notify_handler",
-        "_loop",
-        "_notify_timer_handle",
+        "_notify_scope",
         "_transport_send",
         "latency_tolerance_ms",
         "max_delay_time_follower_periodic_notify",
@@ -583,6 +582,7 @@ class SecureSequenceTimer:
         "sync_latency_tolerance_ms",
         "timekeeper",
         "timer_authenticated",
+        "xknx",
     )
 
     TIMER_NOTIFY_HEADER = bytes.fromhex("06 10 09 55 00 24")

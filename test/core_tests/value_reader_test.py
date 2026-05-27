@@ -1,5 +1,6 @@
 """Unit test for value reader."""
 
+import asyncio
 import anyio
 from unittest.mock import MagicMock, patch
 

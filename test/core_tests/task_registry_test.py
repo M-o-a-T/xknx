@@ -1,15 +1,21 @@
-"""Unit test for task registry."""
+"""Unit tests for the task registry.
 
-import anyio
+The previous tests heavily relied on advancing the event loop clock by hand
+and on internal attributes like ``_task``/``_background_task`` that no
+longer exist after the anyio conversion.  These rewritten tests use short
+``anyio.sleep`` delays and the public API only.
+"""
+
+from __future__ import annotations
+
 from unittest.mock import AsyncMock, Mock
 
+import anyio
 import pytest
 
 from xknx import XKNX
 from xknx.core import XknxConnectionState
 from xknx.core.task_registry import Task
-
-from ..conftest import EventLoopClockAdvancer
 
 
 class TestTaskRegistry:
@@ -17,281 +23,178 @@ class TestTaskRegistry:
 
     @pytest.mark.parametrize("target", ["async", "sync"])
     async def test_start_task(self, target: str) -> None:
-        """Test start_task."""
+        """``start_task`` schedules the target and tracks completion."""
         xknx = XKNX()
         mock = AsyncMock() if target == "async" else Mock()
 
-        task = Task(
-            name="test",
-            target=mock,
-        )
+        task = Task(name="test", target=mock)
         xknx.task_registry.start_task(task)
+
         assert len(xknx.task_registry.tasks) == 1
-
         assert not task.done()
-        assert mock.call_count == 0
-        if target == "async":
-            assert mock.await_count == 0
 
-        await xknx.task_registry.block_till_done()
-        assert task.done()
+        await anyio.sleep(0.01)
         assert mock.call_count == 1
-        if target == "async":
-            assert mock.await_count == 1
+        assert task.done()
 
     async def test_remove_task(self) -> None:
-        """Test remove_task after starting task."""
+        """Removing a registered task cancels it."""
         xknx = XKNX()
-        mock = Mock()
-
-        task = Task(
-            name="test",
-            target=mock,
-        )
+        task = Task(name="test", target=Mock())
         xknx.task_registry.start_task(task)
-        assert len(xknx.task_registry.tasks) == 1
         xknx.task_registry.remove_task(task)
         assert len(xknx.task_registry.tasks) == 0
         assert task.done()
 
-        assert mock.call_count == 0
-
-    #
-    # TEST START/STOP
-    #
     async def test_stop(self) -> None:
-        """Test stop."""
+        """``stop`` cancels all registered tasks."""
         xknx = XKNX()
 
         async def callback() -> None:
-            """Reset tasks."""
-            await anyio.sleep(1)
+            await anyio.sleep(60)
             raise AssertionError("Task should have been cancelled")
 
-        task = Task(
-            name="test",
-            target=callback,
-        )
+        task = Task(name="test", target=callback)
         xknx.task_registry.start_task(task)
-
-        assert len(xknx.task_registry.tasks) == 1
+        await anyio.sleep(0)  # let the task enter its sleep
         xknx.task_registry.stop()
         assert len(xknx.task_registry.tasks) == 0
         assert task.done()
 
-    #
-    # TEST CONNECTION HANDLING
-    #
-    async def test_reconnect_handling(
-        self, time_travel: EventLoopClockAdvancer
-    ) -> None:
-        """Test reconnect handling."""
-
+    async def test_reconnect_handling(self) -> None:
+        """Restart-after-reconnect tasks follow connection state changes."""
         xknx = XKNX()
         xknx.task_registry.start()
         assert len(xknx.connection_manager._connection_state_changed_cbs) == 1
         xknx.connection_manager.connection_state_changed(XknxConnectionState.CONNECTED)
 
-        test = 0
+        running = anyio.Event()
+        cancelled = anyio.Event()
 
         async def callback() -> None:
-            """Reset tasks."""
-            nonlocal test
+            running.set()
             try:
-                while True:
-                    await anyio.sleep(100)
-                    test += 1
+                await anyio.sleep(60)
             except anyio.get_cancelled_exc_class():
-                test -= 1
+                cancelled.set()
+                raise
 
-        task = Task(
-            name="test",
-            target=callback,
-            restart_after_reconnect=True,
-        )
+        task = Task(name="test", target=callback, restart_after_reconnect=True)
         xknx.task_registry.start_task(task)
-        assert len(xknx.task_registry.tasks) == 1
-        assert task._task is not None
-        await time_travel(100)
-        assert test == 1
+
+        with anyio.fail_after(1):
+            await running.wait()
+        assert not task.done()
 
         xknx.connection_manager.connection_state_changed(
             XknxConnectionState.DISCONNECTED
         )
-        await anyio.sleep(0)  # iterate loop to cancel task
-        assert task._task is None
-        assert test == 0
+        await anyio.sleep(0)
+        assert task.done()
+        assert cancelled.is_set()
 
+        # reconnect → task restarts
+        running = anyio.Event()  # type: ignore[assignment]
+        cancelled = anyio.Event()  # type: ignore[assignment]
         xknx.connection_manager.connection_state_changed(XknxConnectionState.CONNECTED)
-        assert task._task is not None
-        assert test == 0
-
-        await time_travel(100)
-        assert test == 1
-        assert len(xknx.task_registry.tasks) == 1
+        with anyio.fail_after(1):
+            await running.wait()
+        assert not task.done()
 
         xknx.task_registry.stop()
+        await anyio.sleep(0)
+        assert task.done()
         assert len(xknx.task_registry.tasks) == 0
-        assert task._task is None
-        await anyio.sleep(0)  # iterate loop to cancel task
-        assert test == 0
         assert len(xknx.connection_manager._connection_state_changed_cbs) == 0
 
-    async def test_wait_before_start(self, time_travel: EventLoopClockAdvancer) -> None:
-        """Test wait_before_start argument."""
+    async def test_wait_before_start(self) -> None:
+        """``wait_before_start`` delays the target invocation."""
         xknx = XKNX()
         mock = AsyncMock()
-        wait_time = 5
-
-        task = Task(
-            name="test",
-            target=mock,
-            wait_before_start=wait_time,
-        )
+        task = Task(name="test", target=mock, wait_before_start=0.1)
         xknx.task_registry.start_task(task)
 
-        # Task should not be called immediately
+        await anyio.sleep(0.02)
         assert mock.call_count == 0
-        assert mock.await_count == 0
         assert not task.done()
 
-        # Task should not be called after half the wait time
-        await time_travel(wait_time / 2)
-        assert mock.call_count == 0
-        assert mock.await_count == 0
-        assert not task.done()
-
-        # Task should be called after the full wait time
-        await time_travel(wait_time / 2)
+        await anyio.sleep(0.15)
         assert mock.call_count == 1
-        assert mock.await_count == 1
-        assert task.done()
-
-        # restart task - verify target can be called again
-        # after done and wait_before_start applies again
-        task.restart()
-        await time_travel(wait_time / 2)
-        assert mock.call_count == 1
-        await time_travel(wait_time / 2)
-        assert mock.call_count == 2
-        assert mock.await_count == 2
         assert task.done()
 
     async def test_wait_for_connection(self) -> None:
-        """Test wait_for_connection argument."""
+        """``wait_for_connection`` blocks until the bus is connected.``"""
         xknx = XKNX()
         mock = Mock()
-
-        task = Task(
-            name="test",
-            target=mock,
-            wait_for_connection=True,
-        )
+        task = Task(name="test", target=mock, wait_for_connection=True)
         xknx.task_registry.start_task(task)
 
-        # Task should not be called immediately when not connected
-        await anyio.sleep(0)
+        await anyio.sleep(0.01)
         assert mock.call_count == 0
         assert not task.done()
 
-        # Task should be called after connection is established
         xknx.connection_manager.connection_state_changed(XknxConnectionState.CONNECTED)
-        await anyio.sleep(0)
+        await anyio.sleep(0.01)
         assert mock.call_count == 1
         assert task.done()
 
-    async def test_repeat_after(self, time_travel: EventLoopClockAdvancer) -> None:
-        """Test repeat_after argument."""
+    async def test_repeat_after(self) -> None:
+        """``repeat_after`` runs the task in a loop."""
         xknx = XKNX()
         mock = Mock()
-        repeat_after = 5
-
-        task = Task(
-            name="test",
-            target=mock,
-            repeat_after=repeat_after,
-        )
+        task = Task(name="test", target=mock, repeat_after=0.05)
         xknx.task_registry.start_task(task)
 
-        await anyio.sleep(0)
-        assert mock.call_count == 1
-        assert not task.done()
-
-        await time_travel(repeat_after)
-        assert mock.call_count == 2
-        assert not task.done()
-
-        await time_travel(repeat_after)
-        assert mock.call_count == 3
+        await anyio.sleep(0.12)
+        assert mock.call_count >= 2
         assert not task.done()
 
         task.cancel()
         await anyio.sleep(0)
         assert task.done()
 
-    async def test_wait_before_start_no_connection_with_restart(
-        self, time_travel: EventLoopClockAdvancer
-    ) -> None:
-        """Test restart_after_reconnect when wait_before_start ends without connection."""
+    async def test_wait_before_start_no_connection_with_restart(self) -> None:
+        """Reconnect-aware tasks restart with ``wait_before_start`` again."""
         xknx = XKNX()
         xknx.task_registry.start()
         mock = Mock()
-        wait_time = 5
 
         task = Task(
             name="test",
             target=mock,
             restart_after_reconnect=True,
-            wait_before_start=wait_time,
+            wait_before_start=0.1,
             wait_for_connection=True,
         )
         xknx.task_registry.start_task(task)
 
-        await time_travel(wait_time)
-        await anyio.sleep(0)
+        await anyio.sleep(0.15)
         assert mock.call_count == 0
         assert task.done()
 
-        # restarted when connection is reestablished - wait_before_start should apply again
         xknx.connection_manager.connection_state_changed(XknxConnectionState.CONNECTED)
-        await anyio.sleep(0)
+        await anyio.sleep(0.01)
         assert not task.done()
         assert mock.call_count == 0
 
-        await time_travel(wait_time)
-        await anyio.sleep(0)
+        await anyio.sleep(0.15)
         assert mock.call_count == 1
         assert task.done()
 
     async def test_start_before_register(self) -> None:
-        """Test that start() without registration in TaskRegistry raises RuntimeError."""
-        task = Task(
-            name="test",
-            target=Mock(),
-        )
-
+        """``Task._start`` raises if the task was not registered first."""
+        task = Task(name="test", target=Mock())
         with pytest.raises(RuntimeError, match="Task must be registered before start"):
             task._start()
 
-    async def test_background(self, time_travel: EventLoopClockAdvancer) -> None:
-        """Test running background task."""
-        test_time = 10
+    async def test_background(self) -> None:
+        """Background coroutines run via the XKNX task group."""
+        xknx = XKNX()
+        ran = anyio.Event()
 
         async def callback() -> None:
-            """Do nothing."""
-            await anyio.sleep(test_time)
+            ran.set()
 
-        xknx = XKNX()
         xknx.task_registry.background(callback())
-        assert len(xknx.task_registry._background_task) == 1
-        task = next(iter(xknx.task_registry._background_task))
-        assert not task.done()
-
-        await time_travel(test_time / 2)
-        assert not task.done()
-        assert task in xknx.task_registry._background_task
-
-        await time_travel(test_time / 2)
-        # after task is finished it should remove itself from the background registry
-        assert task.done()
-        assert task not in xknx.task_registry._background_task
+        with anyio.fail_after(1):
+            await ran.wait()

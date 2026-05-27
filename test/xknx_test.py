@@ -79,7 +79,7 @@ class TestXknxModule:
 
         await xknx.stop()
         assert xknx.knxip_interface._interface is None
-        assert xknx.telegram_queue._consumer_task.done()
+        assert xknx.telegram_queue._consumer_done.is_set()
         assert not xknx.state_updater.started
 
     @pytest.mark.parametrize(
@@ -109,6 +109,6 @@ class TestXknxModule:
         with pytest.raises(CommunicationError):
             await xknx.start()
         transport_connect_mock.assert_called_once()
-        assert xknx.telegram_queue._consumer_task is None  # not started
+        assert xknx.telegram_queue._consumer_done is None  # not started
         assert not xknx.state_updater.started
         assert not xknx.started.is_set()

@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, call
 import anyio
 import pytest
 
-from xknx import XKNX
+from xknx._test import XKNX
 from xknx.exceptions import ManagementConnectionError
 from xknx.management import procedures
 from xknx.management.management import MANAGAMENT_CONNECTION_TIMEOUT

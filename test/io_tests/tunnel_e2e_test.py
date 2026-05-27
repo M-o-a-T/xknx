@@ -1,7 +1,9 @@
 """End-to-end tests for KNX/IP UDP tunnelling against a real ``knxd`` daemon.
 
-These tests intentionally avoid mocking and exercise the actual transport and
-protocol code paths against a locally spawned ``knxd`` process.
+These tests intentionally avoid mocking and exercise the actual transport
+and protocol code paths against a locally spawned ``knxd`` process. They
+use the :mod:`anyio` pytest plugin and run on both the ``asyncio`` and
+``trio`` backends to verify the code is backend-agnostic.
 """
 
 from __future__ import annotations
@@ -17,6 +19,15 @@ from xknx.telegram import GroupAddress, Telegram, TelegramDirection
 from xknx.telegram.apci import GroupValueWrite
 
 from ..conftest import KnxdEndpoint
+
+#: Run every test in this module on both anyio backends.
+pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture(params=["asyncio", "trio"])
+def anyio_backend(request: pytest.FixtureRequest) -> str:
+    """Override the project-wide ``anyio_backend`` to parametrize the backend."""
+    return request.param
 
 
 def _make_config(knxd: KnxdEndpoint) -> ConnectionConfig:

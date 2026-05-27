@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, Mock, call, patch
 
 import anyio
 
-from xknx import XKNX
+from xknx._test import XKNX
 from xknx.cemi import CEMIFrame, CEMILData, CEMIMessageCode
 from xknx.io import Routing
 from xknx.io.routing import (

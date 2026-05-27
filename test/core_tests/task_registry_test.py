@@ -13,7 +13,7 @@ from unittest.mock import AsyncMock, Mock
 import anyio
 import pytest
 
-from xknx import XKNX
+from xknx._test import XKNX
 from xknx.core import XknxConnectionState
 from xknx.core.task_registry import Task
 

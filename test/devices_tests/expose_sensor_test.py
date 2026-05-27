@@ -2,7 +2,7 @@
 
 from unittest.mock import AsyncMock, Mock, call
 
-from xknx import XKNX
+from xknx._test import XKNX
 from xknx.core import XknxConnectionState
 from xknx.devices import ExposeSensor
 from xknx.dpt import DPTArray, DPTBinary

@@ -2,7 +2,7 @@
 
 from unittest.mock import Mock, patch
 
-from xknx import XKNX
+from xknx._test import XKNX
 from xknx.devices import BinarySensor
 from xknx.dpt import DPTArray, DPTBinary
 from xknx.telegram import GroupAddress, Telegram

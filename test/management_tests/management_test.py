@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, call, patch
 import anyio
 import pytest
 
-from xknx import XKNX
+from xknx._test import XKNX
 from xknx.exceptions import (
     CommunicationError,
     ConfirmationError,

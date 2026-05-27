@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
+import sys
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import anyio
 
@@ -42,62 +42,18 @@ if TYPE_CHECKING:
 logger = logging.getLogger("xknx.log")
 
 
-class _AdHocCancelScope:
-    """Drop-in for :class:`anyio.CancelScope` used by :class:`_AdHocTaskGroup`."""
-
-    def __init__(self, tg: _AdHocTaskGroup) -> None:
-        self._tg = tg
-
-    def cancel(self) -> None:
-        self._tg._cancel_all()  # noqa: SLF001
-
-
-class _AdHocTaskGroup:
-    """Lightweight task group shim used before :meth:`XKNX.__aenter__`.
-
-    Tests frequently instantiate :class:`XKNX` outside an ``async with`` block
-    and still expect background tasks (telegram queue, state updater, etc.) to
-    run.  This shim provides ``start_soon`` compatible with
-    :class:`anyio.abc.TaskGroup` by scheduling tasks directly on the running
-    asyncio loop.
-    """
-
-    def __init__(self) -> None:
-        import asyncio
-
-        self._asyncio = asyncio
-        self._tasks: set[asyncio.Task[Any]] = set()
-        self.cancel_scope = _AdHocCancelScope(self)
-
-    def start_soon(
-        self,
-        func: Callable[..., Coroutine[Any, Any, Any] | Awaitable[Any]],
-        *args: Any,
-        name: str | None = None,
-    ) -> None:
-        coro = func(*args)
-        task = self._asyncio.ensure_future(coro)
-        if name is not None:
-            try:
-                task.set_name(name)
-            except AttributeError:  # pragma: no cover - very old asyncio
-                pass
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
-
-    def _cancel_all(self) -> None:
-        for task in list(self._tasks):
-            task.cancel()
-
-    async def __aenter__(self) -> _AdHocTaskGroup:
-        return self
-
-    async def __aexit__(self, *_exc: object) -> None:
-        self._cancel_all()
-
-
 class XKNX:
-    """Class for reading and writing KNX/IP packets."""
+    """Class for reading and writing KNX/IP packets.
+
+    Use as an asynchronous context manager::
+
+        async with XKNX(...) as xknx:
+            ...
+
+    The context manager opens an :mod:`anyio` task group, exposed as
+    ``self.tg``, in which all background tasks (telegram queue, state
+    updater, transport reader tasks, ...) run.
+    """
 
     __slots__ = (
         "cemi_handler",
@@ -119,7 +75,8 @@ class XKNX:
         "version",
     )
 
-    tg: anyio.abc.TaskGroup | _AdHocTaskGroup
+    #: Task group exposed for the lifetime of the ``async with`` block.
+    tg: anyio.abc.TaskGroup
 
     def __init__(
         self,
@@ -159,11 +116,6 @@ class XKNX:
         if log_directory is not None:
             self.setup_logging(log_directory)
 
-        # Background tasks scheduled before ``async with self`` runs through
-        # this ad-hoc group; tests rely on that.  ``__aenter__`` upgrades it
-        # to a real :class:`anyio.abc.TaskGroup`.
-        self.tg = _AdHocTaskGroup()
-
         if telegram_received_cb is not None:
             self.telegram_queue.register_telegram_received_cb(telegram_received_cb)
 
@@ -184,12 +136,8 @@ class XKNX:
         """Start XKNX outside of an ``async with`` block.
 
         Tests and simple scripts may prefer this two-step API over the
-        ``async with`` form.  Call :meth:`stop` to tear everything down.
+        ``async with`` form. Call :meth:`stop` to tear everything down.
         """
-        import sys
-
-        if isinstance(self.tg, _AdHocTaskGroup):
-            self.tg._cancel_all()  # noqa: SLF001
         self.tg = anyio.create_task_group()
         await self.tg.__aenter__()
         try:
@@ -199,16 +147,19 @@ class XKNX:
             try:
                 await self.tg.__aexit__(*exc_info)
             except BaseExceptionGroup as group:  # noqa: F821
-                # Reraise the originating exception directly rather than as a
-                # group: callers expect to ``except CommunicationError:`` and
-                # most are not group-aware.
+                # Re-raise the originating exception directly rather than as
+                # a group so callers can ``except CommunicationError:`` etc.
                 _, primary, _ = exc_info
                 if primary is not None and self._group_contains(group, primary):
-                    self.tg = _AdHocTaskGroup()
                     raise primary from None
-                self.tg = _AdHocTaskGroup()
                 raise
-            self.tg = _AdHocTaskGroup()
+            finally:
+                # Drop the attribute again so the instance is back in its
+                # "not running" state.
+                try:
+                    del self.tg
+                except AttributeError:
+                    pass
             raise
 
     @staticmethod
@@ -243,19 +194,22 @@ class XKNX:
         exc: BaseException | None,
         tb: object,
     ) -> bool | None:
-        if isinstance(self.tg, _AdHocTaskGroup):
+        tg = getattr(self, "tg", None)
+        if tg is None:
             # ``stop()`` was called before a successful ``start()``.
             return None
         try:
             with anyio.CancelScope(shield=True), anyio.move_on_after(2):
                 await self._stop()
         finally:
-            self.tg.cancel_scope.cancel()
+            tg.cancel_scope.cancel()
             try:
-                return await self.tg.__aexit__(exc_type, exc, tb)
+                return await tg.__aexit__(exc_type, exc, tb)
             finally:
-                # restore a fresh ad-hoc shim so the instance stays usable
-                self.tg = _AdHocTaskGroup()
+                try:
+                    del self.tg
+                except AttributeError:
+                    pass
 
     async def _start(self) -> None:
         """Start XKNX module. Connect to KNX/IP devices and start state updater."""

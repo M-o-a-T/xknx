@@ -8,7 +8,7 @@ from unittest.mock import DEFAULT, Mock, patch
 
 import pytest
 
-from xknx import XKNX
+from xknx._test import XKNX
 from xknx.exceptions.exception import CommunicationError, InvalidSecureConfiguration
 from xknx.io import (
     ConnectionConfig,

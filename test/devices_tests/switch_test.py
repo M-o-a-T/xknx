@@ -2,7 +2,7 @@
 
 from unittest.mock import Mock
 
-from xknx import XKNX
+from xknx._test import XKNX
 from xknx.devices import Switch
 from xknx.dpt import DPTBinary
 from xknx.telegram import GroupAddress, Telegram

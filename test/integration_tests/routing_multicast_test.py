@@ -4,6 +4,8 @@ import anyio
 from typing import Final
 from unittest.mock import Mock
 
+import pytest
+
 from xknx import XKNX
 from xknx.dpt.payload import DPTBinary
 from xknx.io.connection import ConnectionConfig, ConnectionType
@@ -12,6 +14,14 @@ from xknx.telegram.apci import GroupValueWrite
 from xknx.telegram.telegram import TelegramDirection
 from xknx.telegram.tpci import TDataGroup
 from xknx.util import anyio_timeout
+
+#: Run on both anyio backends.
+pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture(params=["asyncio", "trio"])
+def anyio_backend(request: pytest.FixtureRequest) -> str:
+    return request.param
 
 # RFC 4727 multicast group for testing purposes
 # to not mess with live installations when running tests

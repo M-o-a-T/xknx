@@ -36,7 +36,6 @@ from xknx.knxip.dib import (
     TunnelingSlotStatus,
 )
 from xknx.telegram import IndividualAddress
-from xknx.util import anyio_timeout
 
 from .transport import UDPTransport
 
@@ -287,7 +286,7 @@ class GatewayScanner:
             ) as stream:
                 await self._send_search_requests(udp_transport=udp_transport)
                 try:
-                    async with anyio_timeout(self.timeout_in_seconds):
+                    with anyio.fail_after(self.timeout_in_seconds):
                         async for frame, source in stream:
                             self._handle_response(
                                 frame,

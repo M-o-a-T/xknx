@@ -9,7 +9,6 @@ from unittest.mock import Mock, patch
 from xknx import XKNX
 from xknx.core import XknxConnectionState, XknxConnectionType
 from xknx.io import ConnectionConfig
-from xknx.util import anyio_timeout
 
 
 class TestConnectionManager:
@@ -96,7 +95,7 @@ class TestConnectionManager:
 
         with patch("xknx.io.KNXIPInterface._start", side_effect=set_connected):
             await xknx.start()
-            async with anyio_timeout(1):
+            with anyio.fail_after(1):
                 await xknx.connection_manager.connected.wait()
             await xknx.stop()
 

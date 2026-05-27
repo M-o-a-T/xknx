@@ -17,7 +17,6 @@ from typing import TYPE_CHECKING
 from xknx.telegram import Telegram
 from xknx.telegram.address import GroupAddress, InternalGroupAddress
 from xknx.telegram.apci import GroupValueRead, GroupValueResponse, GroupValueWrite
-from xknx.util import anyio_timeout
 
 if TYPE_CHECKING:
     from xknx.xknx import XKNX
@@ -59,7 +58,7 @@ class ValueReader:
         self.send_group_read()
 
         try:
-            async with anyio_timeout(self.timeout_in_seconds):
+            with anyio.fail_after(self.timeout_in_seconds):
                 await self.response_received_event.wait()
         except TimeoutError:
             logger.warning(

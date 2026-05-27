@@ -13,7 +13,6 @@ from xknx.telegram import GroupAddress, IndividualAddress, Telegram
 from xknx.telegram.apci import GroupValueWrite
 from xknx.telegram.telegram import TelegramDirection
 from xknx.telegram.tpci import TDataGroup
-from xknx.util import anyio_timeout
 
 #: Run on both anyio backends.
 pytestmark = pytest.mark.anyio
@@ -64,7 +63,7 @@ async def test_routing_indication_multicast() -> None:
         ),
     ):
         await xknx1.telegrams.put(msg)
-        async with anyio_timeout(1):
+        with anyio.fail_after(1):
             await data_received.wait()
 
         msg.direction = TelegramDirection.INCOMING

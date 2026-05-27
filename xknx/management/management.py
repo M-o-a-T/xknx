@@ -28,7 +28,6 @@ from xknx.telegram.tpci import (
     TDisconnect,
     TNak,
 )
-from xknx.util import anyio_timeout
 
 if TYPE_CHECKING:
     from xknx.xknx import XKNX
@@ -172,7 +171,7 @@ class BroadcastContext:
     ) -> AsyncGenerator[Telegram, None]:
         """Receive telegrams from the broadcast context."""
         try:
-            async with anyio_timeout(timeout):
+            with anyio.fail_after(timeout):
                 while True:
                     try:
                         yield await self.queue.get()
@@ -324,7 +323,7 @@ class P2PConnection:
         )
         try:
             await self.xknx.cemi_handler.send_telegram(telegram)
-            async with anyio_timeout(MANAGAMENT_ACK_TIMEOUT):
+            with anyio.fail_after(MANAGAMENT_ACK_TIMEOUT):
                 ack = await self._ack_waiter
         except TimeoutError:
             logger.info(
@@ -334,7 +333,7 @@ class P2PConnection:
             self._ack_waiter = _Future()
             await self.xknx.cemi_handler.send_telegram(telegram)
             try:
-                async with anyio_timeout(MANAGAMENT_ACK_TIMEOUT):
+                with anyio.fail_after(MANAGAMENT_ACK_TIMEOUT):
                     ack = await self._ack_waiter
             except TimeoutError:
                 raise ManagementConnectionTimeout(
@@ -361,7 +360,7 @@ class P2PConnection:
     async def _receive(self, expected_payload: type[APCI] | None) -> Telegram:
         """Wait for a telegram from the KNX device."""
         try:
-            async with anyio_timeout(MANAGAMENT_CONNECTION_TIMEOUT):
+            with anyio.fail_after(MANAGAMENT_CONNECTION_TIMEOUT):
                 telegram = await self._response_waiter
         except TimeoutError:
             raise ManagementConnectionTimeout(

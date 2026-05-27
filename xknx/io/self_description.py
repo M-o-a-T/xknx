@@ -21,7 +21,6 @@ from xknx.knxip import (
     SearchRequestExtended,
     SearchResponseExtended,
 )
-from xknx.util import anyio_timeout
 
 from .const import DEFAULT_MCAST_PORT
 from .transport import UDPTransport
@@ -134,7 +133,7 @@ class _SelfDescriptionQuery(ABC):
             ) as stream:
                 await self.transport.send(frame)
                 try:
-                    async with anyio_timeout(DESCRIPTION_TIMEOUT):
+                    with anyio.fail_after(DESCRIPTION_TIMEOUT):
                         knxipframe, _source = await stream.receive()
                         self._handle_response(knxipframe)
                 except TimeoutError:

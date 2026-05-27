@@ -23,7 +23,6 @@ from xknx.exceptions import (
 from xknx.secure.data_secure import DataSecure, is_data_secure
 from xknx.secure.keyring import Keyring
 from xknx.telegram import IndividualAddress, Telegram, TelegramDirection, tpci
-from xknx.util import anyio_timeout
 
 from .cemi_frame import CEMIFrame, CEMILData
 from .const import CEMIMessageCode
@@ -85,7 +84,7 @@ class CEMIHandler:
             raise ex
 
         try:
-            async with anyio_timeout(REQUEST_TO_CONFIRMATION_TIMEOUT):
+            with anyio.fail_after(REQUEST_TO_CONFIRMATION_TIMEOUT):
                 await self._l_data_confirmation_event.wait()
         except TimeoutError:
             self.xknx.connection_manager.cemi_count_outgoing_error += 1

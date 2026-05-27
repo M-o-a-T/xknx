@@ -13,7 +13,6 @@ import anyio
 from xknx.exceptions import CommunicationError
 from xknx.io.transport import KNXIPTransport
 from xknx.knxip import HPAI, ErrorCode, KNXIPBody, KNXIPBodyResponse, KNXIPFrame
-from xknx.util import anyio_timeout
 
 logger = logging.getLogger("xknx.log")
 
@@ -50,7 +49,7 @@ class RequestResponse:
             ) as stream:
                 await self.send_request()
                 try:
-                    async with anyio_timeout(self.timeout_in_seconds):
+                    with anyio.fail_after(self.timeout_in_seconds):
                         async for frame, source in stream:
                             if self._handle_response(frame, source):
                                 return

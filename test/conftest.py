@@ -95,9 +95,9 @@ class EventLoopClockAdvancer:
                 await self._exhaust_callbacks()
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def _trio_mock_clock() -> object:
-    """Create a Trio MockClock for injection before the runner starts."""
+    """Create a module-scoped Trio MockClock for injection into the test runner."""
     import trio.testing
 
     return trio.testing.MockClock()

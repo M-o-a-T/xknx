@@ -50,11 +50,8 @@ class TestXknxModule:
     @patch("xknx.io.KNXIPInterface._start", new_callable=AsyncMock)
     async def test_xknx_start(self, start_mock: AsyncMock) -> None:
         """Test xknx start."""
-        xknx = XKNX(state_updater=True)
-
-        await xknx.start()
-        start_mock.assert_called_once()
-        await xknx.stop()
+        async with XKNX(state_updater=True):
+            start_mock.assert_called_once()
 
     @patch("xknx.io.KNXIPInterface._start", new_callable=AsyncMock)
     async def test_xknx_start_as_context_manager(
@@ -99,11 +96,9 @@ class TestXknxModule:
         self, transport_connect_mock: AsyncMock, connection_config: ConnectionConfig
     ) -> None:
         """Test xknx start raising when socket can't be set up."""
+        xknx = XKNX(state_updater=True, connection_config=connection_config)
         with pytest.raises(CommunicationError), ungroup:
-            async with XKNX(
-                state_updater=True,
-                connection_config=connection_config,
-            ) as xknx:
+            async with xknx:
                 pass
         transport_connect_mock.assert_called_once()
         assert xknx.telegram_queue._consumer_done is None  # not started

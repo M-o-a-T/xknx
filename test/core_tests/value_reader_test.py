@@ -73,11 +73,14 @@ class TestValueReader:
         """Test value reader: read cancelled."""
         xknx = XKNX()
         value_reader = ValueReader(xknx, GroupAddress("0/0/1"))
-        value_reader.response_received_event.wait = MagicMock(
-            side_effect=anyio.get_cancelled_exc_class()()
-        )
-        with pytest.raises(anyio.get_cancelled_exc_class()):
+
+        # Simulate an external cancellation by having .wait() block forever;
+        # the outer cancel scope fires immediately and cancels the read.
+        event = anyio.Event()  # never set — wait() blocks
+        value_reader.response_received_event = event  # type: ignore[assignment]
+        with anyio.move_on_after(0) as outer:
             await value_reader.read()
+        assert outer.cancelled_caught
 
         # GroupValueRead telegram is still in the queue because we are not actually processing it
         assert xknx.telegrams.qsize() == 1

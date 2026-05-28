@@ -159,10 +159,9 @@ class TestSwitch:
         assert switch.state is False
 
     async def test_process_reset_after(
-        self, time_travel: EventLoopClockAdvancer
+        self, xknx: XKNX, time_travel: EventLoopClockAdvancer
     ) -> None:
         """Test process reset_after."""
-        xknx = XKNX()
         reset_after_sec = 1
         switch = Switch(
             xknx, "TestInput", group_address="1/2/3", reset_after=reset_after_sec
@@ -181,10 +180,9 @@ class TestSwitch:
         assert not switch.state
 
     async def test_process_reset_after_cancel_existing(
-        self, time_travel: EventLoopClockAdvancer
+        self, xknx: XKNX, time_travel: EventLoopClockAdvancer
     ) -> None:
         """Test process reset_after cancels existing reset tasks."""
-        xknx = XKNX()
         reset_after_sec = 0.01
         switch = Switch(
             xknx, "TestInput", group_address="1/2/3", reset_after=reset_after_sec

@@ -139,6 +139,7 @@ async def test_tools_with_internal_addresses(xknx_no_interface: XKNX) -> None:
         respond_to_read=True,
     )
     xknx.devices.async_add(number)
+    await xknx.telegram_queue.start()
 
     assert number.resolve_state() is None
     group_value_write(xknx, internal_address, 1, value_type=test_type)
@@ -149,3 +150,4 @@ async def test_tools_with_internal_addresses(xknx_no_interface: XKNX) -> None:
         xknx, internal_address, value_type=test_type
     )
     assert response_value == 1
+    await xknx.telegram_queue.stop()

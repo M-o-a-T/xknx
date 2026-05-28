@@ -415,9 +415,8 @@ class TestLight:
             payload=GroupValueWrite(DPTBinary(1)),
         )
 
-    async def test_set_on_individual_color(self) -> None:
+    async def test_set_on_individual_color(self, xknx: XKNX) -> None:
         """Test switching on a Light."""
-        xknx = XKNX()
         light = Light(
             xknx,
             "Diningroom.Light_1",
@@ -475,9 +474,8 @@ class TestLight:
         for color in light._iter_individual_colors():
             assert color.is_on is True
 
-    async def test_set_on_individual_color_only_brightness(self) -> None:
+    async def test_set_on_individual_color_only_brightness(self, xknx: XKNX) -> None:
         """Test switching on a Light."""
-        xknx = XKNX()
         light = Light(
             xknx,
             "Individual colors only brightness",
@@ -550,9 +548,8 @@ class TestLight:
         light.process(telegram)
         assert light.state is False
 
-    async def test_set_off_individual_color(self) -> None:
+    async def test_set_off_individual_color(self, xknx: XKNX) -> None:
         """Test switching off a Light."""
-        xknx = XKNX()
         light = Light(
             xknx,
             "Diningroom.Light_1",
@@ -605,9 +602,8 @@ class TestLight:
         for color in light._iter_individual_colors():
             assert color.is_on is False
 
-    async def test_set_off_individual_color_only_brightness(self) -> None:
+    async def test_set_off_individual_color_only_brightness(self, xknx: XKNX) -> None:
         """Test switching off a Light."""
-        xknx = XKNX()
         light = Light(
             xknx,
             "Diningroom.Light_1",
@@ -768,9 +764,8 @@ class TestLight:
                 "Colors not supported for device %s", "TestLight"
             )
 
-    async def test_set_individual_color(self) -> None:
+    async def test_set_individual_color(self, xknx: XKNX) -> None:
         """Test setting the color of a Light."""
-        xknx = XKNX()
         light = Light(
             xknx,
             "Diningroom.Light_1",
@@ -891,9 +886,8 @@ class TestLight:
                 "RGBW not supported for device %s", "TestLight"
             )
 
-    async def test_set_individual_color_rgbw(self) -> None:
+    async def test_set_individual_color_rgbw(self, xknx: XKNX) -> None:
         """Test setting RGBW value of a Light."""
-        xknx = XKNX()
         light = Light(
             xknx,
             "Diningroom.Light_1",
@@ -1263,9 +1257,8 @@ class TestLight:
         light.process(telegram)
         assert light.state is False
 
-    async def test_process_color_switch(self) -> None:
+    async def test_process_color_switch(self, xknx: XKNX) -> None:
         """Test process / reading telegrams from telegram queue. Test if switch position is processed correctly."""
-        xknx = XKNX()
         light = Light(
             xknx,
             "TestLight",
@@ -1405,9 +1398,8 @@ class TestLight:
         light.process(telegram)
         assert light.current_color == ((23, 24, 25), None)
 
-    async def test_process_individual_color(self) -> None:
+    async def test_process_individual_color(self, xknx: XKNX) -> None:
         """Test process / reading telegrams from telegram queue. Test if color is processed."""
-        xknx = XKNX()
         light = Light(
             xknx,
             "TestLight",
@@ -1467,9 +1459,8 @@ class TestLight:
         light.process(telegram)
         assert light.current_color == ((23, 24, 25), 26)
 
-    async def test_process_individual_color_rgbw(self) -> None:
+    async def test_process_individual_color_rgbw(self, xknx: XKNX) -> None:
         """Test process / reading telegrams from telegram queue. Test if RGBW is processed."""
-        xknx = XKNX()
         light = Light(
             xknx,
             "Diningroom.Light_1",
@@ -1501,10 +1492,9 @@ class TestLight:
         assert light.current_color == (None, 42)
 
     async def test_process_individual_color_debouncer(
-        self, time_travel: EventLoopClockAdvancer
+        self, xknx: XKNX, time_travel: EventLoopClockAdvancer
     ) -> None:
         """Test the debouncer for individual color lights."""
-        xknx = XKNX()
         rgb_callback = Mock()
         rgbw_callback = Mock()
 

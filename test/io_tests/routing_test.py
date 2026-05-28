@@ -14,6 +14,8 @@ from xknx.io.routing import (
     ROUTING_INDICATION_WAIT_TIME,
     _RoutingFlowControl,
 )
+
+from ..conftest import EventLoopClockAdvancer
 from xknx.knxip import HPAI, KNXIPFrame, RoutingBusy, RoutingIndication
 from xknx.telegram import IndividualAddress, Telegram, TelegramDirection, tpci
 
@@ -108,8 +110,11 @@ class TestRouting:
 class TestFlowControl:
     """Test class for KNXnet/IP routing flow control."""
 
-    async def test_basic_throttling(self, xknx) -> None:
+    async def test_basic_throttling(self, xknx, time_travel: EventLoopClockAdvancer) -> None:
         """Test throttling outgoing frames."""
+        # Advance clock past ROUTING_INDICATION_WAIT_TIME so the first send is not throttled.
+        # (Needed for Trio where MockClock starts at t=0; asyncio real clock is already past.)
+        await time_travel(ROUTING_INDICATION_WAIT_TIME)
         flow_control = _RoutingFlowControl(xknx)
         mock = Mock()
 
@@ -117,9 +122,9 @@ class TestFlowControl:
             async with flow_control.throttle():
                 mock()
 
-        # first send is called immediately
+        # first send is called immediately (elapsed >= ROUTING_INDICATION_WAIT_TIME)
         xknx.tg.start_soon(test_send)
-        await anyio.sleep(0.01)
+        await time_travel(0)
         assert mock.call_count == 1
         mock.reset_mock()
 
@@ -132,21 +137,21 @@ class TestFlowControl:
             done.set()
 
         xknx.tg.start_soon(throttled_send)
-        await anyio.sleep(ROUTING_INDICATION_WAIT_TIME / 4)
+        await time_travel(ROUTING_INDICATION_WAIT_TIME / 4)
         assert mock.call_count == 0
-        await anyio.sleep(ROUTING_INDICATION_WAIT_TIME)
+        await time_travel(ROUTING_INDICATION_WAIT_TIME)
         assert done.is_set()
         assert mock.call_count == 1
         mock.reset_mock()
 
         # later send is called immediately
-        await anyio.sleep(ROUTING_INDICATION_WAIT_TIME * 2)
+        await time_travel(ROUTING_INDICATION_WAIT_TIME * 2)
         xknx.tg.start_soon(test_send)
-        await anyio.sleep(0.01)
+        await time_travel(0)
         assert mock.call_count == 1
 
     @patch("random.random", return_value=0.5)
-    async def test_routing_busy(self, _random_mock: Mock, xknx:XKNX) -> None:
+    async def test_routing_busy(self, _random_mock: Mock, xknx:XKNX, time_travel: EventLoopClockAdvancer) -> None:
         """Test throttling on received RoutingBusy frame."""
         flow_control = _RoutingFlowControl(xknx)
         mock = Mock()
@@ -161,15 +166,15 @@ class TestFlowControl:
         flow_control.handle_routing_busy(test_busy)
 
         xknx.tg.start_soon(test_send)
-        await anyio.sleep(0.01)
+        await time_travel(0.01)
         assert mock.call_count == 0
-        await anyio.sleep(test_wait_time_ms / 1000 + 0.05)
+        await time_travel(test_wait_time_ms / 1000 + 0.05)
         assert mock.call_count == 1
         mock.reset_mock()
 
         # multiple RoutingBusy frames
         flow_control.handle_routing_busy(test_busy)
-        await anyio.sleep(BUSY_INCREMENT_COOLDOWN * 2)
+        await time_travel(BUSY_INCREMENT_COOLDOWN * 2)
         flow_control.handle_routing_busy(
             RoutingBusy(wait_time=test_wait_time_ms // 2)
         )
@@ -182,7 +187,7 @@ class TestFlowControl:
             RoutingBusy(wait_time=test_wait_time_ms * 2)
         )
         assert flow_control._wait_time_ms == test_wait_time_ms * 2
-        await anyio.sleep(BUSY_INCREMENT_COOLDOWN * 2)
+        await time_travel(BUSY_INCREMENT_COOLDOWN * 2)
         flow_control.handle_routing_busy(
             RoutingBusy(wait_time=test_wait_time_ms // 2)
         )

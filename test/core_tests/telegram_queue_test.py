@@ -49,8 +49,8 @@ class TestTelegramQueue:
     async def test_rate_limit(self, async_sleep_mock: AsyncMock) -> None:
         """Test rate limit."""
         async with anyio.create_task_group() as tg:
-            xknx = XKNX(tg, rate_limit=20)
-            xknx._start()
+            xknx = XKNX(rate_limit=20)
+            xknx.tg = tg
             sleep_time = 0.05  # 1 / 20
 
             telegram_in = Telegram(
@@ -92,7 +92,7 @@ class TestTelegramQueue:
             async_sleep_mock.assert_not_called()
 
             await xknx.telegram_queue.stop()
-            xknx._stop()
+            tg.cancel_scope.cancel()
 
     #
     # TEST REGISTER
@@ -394,10 +394,10 @@ class TestTelegramQueue:
     @patch("logging.Logger.exception")
     @patch("xknx.xknx.Devices.process", side_effect=Exception)
     async def test_process_raising(
-        self, process_mock: MagicMock, logging_exception_mock: MagicMock
+        self, process_mock: MagicMock, logging_exception_mock: MagicMock,
+        xknx: XKNX,
     ) -> None:
         """Test unexpected exception handling in telegram queues."""
-        xknx = XKNX()
         telegram_in = Telegram(
             destination_address=GroupAddress("1/2/3"),
             direction=TelegramDirection.INCOMING,
@@ -481,9 +481,9 @@ class TestTelegramQueue:
     )
     def test_data_secure_group_key_issue_callback(
         self, raw_cemi_data_secure: bytes, should_callback_called: bool,
-        xknx:XKNX,
     ) -> None:
         """Test incoming undecodable DataSecure Telegram callback."""
+        xknx = XKNX()
         xknx.current_address = IndividualAddress("5.0.1")
 
         data_secure_issue_cb = Mock()

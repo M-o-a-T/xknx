@@ -100,7 +100,7 @@ def _trio_mock_clock() -> object:
     """Create a module-scoped Trio MockClock for injection into the test runner."""
     import trio.testing
 
-    return trio.testing.MockClock()
+    return trio.testing.MockClock(autojump_threshold=0)
 
 
 @pytest.fixture

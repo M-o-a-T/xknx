@@ -181,10 +181,9 @@ class TestSensorExposeLoop:
 
     @pytest.mark.parametrize(("value_type", "test_payload", "test_value"), test_cases)
     async def test_array_sensor_loop(
-        self, value_type: str, test_payload: DPTArray, test_value: float
+        self, xknx: XKNX, value_type: str, test_payload: DPTArray, test_value: float
     ) -> None:
         """Test sensor and expose_sensor with different values."""
-        xknx = XKNX()
         xknx.cemi_handler = AsyncMock()
         await xknx.telegram_queue.start()
 
@@ -325,10 +324,9 @@ class TestBinarySensorInternalGroupAddressExposeLoop:
         ],
     )
     async def test_binary_sensor_loop(
-        self, value_type: str, test_payload: DPTBinary, test_value: bool
+        self, xknx: XKNX, value_type: str, test_payload: DPTBinary, test_value: bool
     ) -> None:
         """Test binary_sensor and expose_sensor with binary values."""
-        xknx = XKNX()
         xknx.cemi_handler = AsyncMock()
 
         telegram_callback = Mock()

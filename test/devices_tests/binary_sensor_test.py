@@ -72,10 +72,9 @@ class TestBinarySensor:
         assert bs_invert.state is False
 
     async def test_process_reset_after(
-        self, time_travel: EventLoopClockAdvancer
+        self, xknx: XKNX, time_travel: EventLoopClockAdvancer
     ) -> None:
         """Test process / reading telegrams from telegram queue."""
-        xknx = XKNX()
         reset_after_sec = 1
         after_update_callback = Mock()
         binaryinput = BinarySensor(
@@ -180,11 +179,10 @@ class TestBinarySensor:
         after_update_callback.assert_not_called()
 
     async def test_process_callback_context_timeout(
-        self, time_travel: EventLoopClockAdvancer
+        self, xknx: XKNX, time_travel: EventLoopClockAdvancer
     ) -> None:
         """Test after_update_callback after context_timeout."""
         _timeout = 3
-        xknx = XKNX()
         switch = BinarySensor(
             xknx,
             "TestInput",
@@ -372,14 +370,13 @@ class TestBinarySensor:
             reset_after=10,
         )
         xknx.devices.async_add(switch)
-        async with xknx:
-            write_telegram = Telegram(
-                destination_address=GroupAddress("1/2/3"),
-                payload=GroupValueWrite(DPTBinary(1)),
-            )
-            switch.process(write_telegram)
-            assert switch._context_task
-            assert switch._reset_task
-            xknx.devices.async_remove(switch)
-            assert switch._context_task.done()
-            assert switch._reset_task.done()
+        write_telegram = Telegram(
+            destination_address=GroupAddress("1/2/3"),
+            payload=GroupValueWrite(DPTBinary(1)),
+        )
+        switch.process(write_telegram)
+        assert switch._context_task
+        assert switch._reset_task
+        xknx.devices.async_remove(switch)
+        assert switch._context_task.done()
+        assert switch._reset_task.done()

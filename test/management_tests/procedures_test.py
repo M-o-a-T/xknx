@@ -44,7 +44,9 @@ async def test_dm_restart(xknx:XKNX) -> None:
     ]
 
 
-async def test_nm_individual_address_check_success(xknx:XKNX) -> None:
+async def test_nm_individual_address_check_success(
+    xknx: XKNX, time_travel: EventLoopClockAdvancer
+) -> None:
     """Test nm_individual_address_check."""
     xknx.cemi_handler = AsyncMock()
     individual_address = IndividualAddress("4.0.10")
@@ -72,7 +74,7 @@ async def test_nm_individual_address_check_success(xknx:XKNX) -> None:
         task = spawn(
             tg, procedures.nm_individual_address_check(xknx, individual_address)
         )
-        await anyio.sleep(0)
+        await time_travel(0)
         assert xknx.cemi_handler.send_telegram.call_args_list == [
             call(connect),
             call(device_desc_read),
@@ -83,7 +85,9 @@ async def test_nm_individual_address_check_success(xknx:XKNX) -> None:
     assert task.result
 
 
-async def test_nm_individual_address_check_refused(xknx:XKNX) -> None:
+async def test_nm_individual_address_check_refused(
+    xknx: XKNX, time_travel: EventLoopClockAdvancer
+) -> None:
     """Test nm_individual_address_check."""
     xknx.cemi_handler = AsyncMock()
     individual_address = IndividualAddress("4.0.10")
@@ -110,7 +114,7 @@ async def test_nm_individual_address_check_refused(xknx:XKNX) -> None:
         task = spawn(
             tg, procedures.nm_individual_address_check(xknx, individual_address)
         )
-        await anyio.sleep(0)
+        await time_travel(0)
         assert xknx.cemi_handler.send_telegram.call_args_list == [
             call(connect),
             call(device_desc_read),
@@ -147,7 +151,7 @@ async def test_nm_individual_address_read(time_travel: EventLoopClockAdvancer, x
             payload=apci.IndividualAddressResponse(),
         )
 
-        await anyio.sleep(0)
+        await time_travel(0)
         assert xknx.cemi_handler.send_telegram.call_args_list == [
             call(address_broadcast),
         ]
@@ -157,7 +161,9 @@ async def test_nm_individual_address_read(time_travel: EventLoopClockAdvancer, x
     assert task.result
 
 
-async def test_nm_individual_address_read_multiple(xknx:XKNX) -> None:
+async def test_nm_individual_address_read_multiple(
+    xknx: XKNX, time_travel: EventLoopClockAdvancer
+) -> None:
     """Test nm_individual_address_read."""
     _timeout = 2
     xknx.cemi_handler = AsyncMock()
@@ -187,7 +193,7 @@ async def test_nm_individual_address_read_multiple(xknx:XKNX) -> None:
             payload=apci.IndividualAddressResponse(),
         )
 
-        await anyio.sleep(0)
+        await time_travel(0)
         assert xknx.cemi_handler.send_telegram.call_args_list == [
             call(address_broadcast),
         ]

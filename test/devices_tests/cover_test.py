@@ -17,8 +17,9 @@ class TestCover:
     #
     # SUPPORTS STOP/POSITION/ANGLE
     #
-    def test_supports_stop_true(self, xknx:XKNX) -> None:
+    def test_supports_stop_true(self) -> None:
         """Test support_position_true."""
+        xknx = XKNX()
         cover_short_stop = Cover(
             xknx,
             "Children.Venetian",
@@ -52,8 +53,9 @@ class TestCover:
                 "Stop not supported for device %s", "Children.Venetian"
             )
 
-    def test_supports_position_true(self, xknx:XKNX) -> None:
+    def test_supports_position_true(self) -> None:
         """Test support_position_true."""
+        xknx = XKNX()
         cover = Cover(
             xknx,
             "Children.Venetian",
@@ -63,8 +65,9 @@ class TestCover:
         )
         assert cover.supports_position
 
-    def test_supports_position_false(self,xknx:XKNX) -> None:
+    def test_supports_position_false(self) -> None:
         """Test support_position_true."""
+        xknx = XKNX()
         cover = Cover(
             xknx,
             "Children.Venetian",
@@ -73,8 +76,9 @@ class TestCover:
         )
         assert not cover.supports_position
 
-    def test_supports_angle_true(self,xknx:XKNX) -> None:
+    def test_supports_angle_true(self) -> None:
         """Test support_position_true."""
+        xknx = XKNX()
         cover = Cover(
             xknx,
             "Children.Venetian",
@@ -84,8 +88,9 @@ class TestCover:
         )
         assert cover.supports_angle
 
-    def test_support_angle_false(self, xknx:XKNX) -> None:
+    def test_support_angle_false(self) -> None:
         """Test support_position_true."""
+        xknx = XKNX()
         cover = Cover(
             xknx,
             "Children.Venetian",
@@ -97,8 +102,9 @@ class TestCover:
     #
     # SUPPORTS LOCKED
     #
-    def test_support_locked(self, xknx:XKNX) -> None:
+    def test_support_locked(self) -> None:
         """Test support_position_true."""
+        xknx = XKNX()
         cover_locked = Cover(
             xknx,
             "Children.Venetian",
@@ -1010,25 +1016,25 @@ class TestCover:
             travel_time_up=10,
         )
         xknx.devices.async_add(cover)
-        async with xknx:
-            # state telegram updates current position - we are not moving so this is new state - not moving
-            telegram = Telegram(
-                GroupAddress("1/2/4"), payload=GroupValueWrite(DPTArray(0))
-            )
-            cover.process(telegram)
-            assert cover.current_position() == 0
-            await cover.set_position(50)
-            assert not cover._periodic_update_task.done()
-            assert not cover._auto_stop_task.done()
-            xknx.devices.async_remove(cover)
-            assert cover._periodic_update_task.done()
-            assert cover._auto_stop_task.done()
+        # state telegram updates current position - we are not moving so this is new state - not moving
+        telegram = Telegram(
+            GroupAddress("1/2/4"), payload=GroupValueWrite(DPTArray(0))
+        )
+        cover.process(telegram)
+        assert cover.current_position() == 0
+        await cover.set_position(50)
+        assert not cover._periodic_update_task.done()
+        assert not cover._auto_stop_task.done()
+        xknx.devices.async_remove(cover)
+        assert cover._periodic_update_task.done()
+        assert cover._auto_stop_task.done()
 
     #
     # HAS GROUP ADDRESS
     #
-    def test_has_group_address(self, xknx:XKNX) -> None:
+    def test_has_group_address(self) -> None:
         """Test sensor has group address."""
+        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverHasGroupAddress",

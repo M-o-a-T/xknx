@@ -17,6 +17,8 @@ from xknx.io.transport.udp_transport import UDPTransport
 from xknx.knxip import HPAI, DescriptionRequest, KNXIPFrame, SearchRequestExtended
 from xknx.telegram import IndividualAddress
 
+from ..conftest import EventLoopClockAdvancer
+
 
 class TestSelfDescription:
     """Test class for KNX/IP self description."""
@@ -61,6 +63,7 @@ class TestSelfDescription:
         self,
         mock_transport_getsockname: Mock,
         mock_transport_send: AsyncMock,
+        time_travel: EventLoopClockAdvancer,
     ) -> None:
         """Test DescriptionQuery class."""
         xknx = XKNX()
@@ -80,7 +83,7 @@ class TestSelfDescription:
         )
         async with anyio.create_task_group() as tg:
             tg.start_soon(description_query.start)
-            await anyio.sleep(0)
+            await time_travel(0)
             mock_transport_send.assert_called_once_with(description_request)
             self._inject_response(
                 transport_mocked, self.description_response_raw, remote_addr
@@ -89,7 +92,7 @@ class TestSelfDescription:
         assert description_query.gateway_descriptor is not None
         assert description_query.gateway_descriptor.name == "KNX IP Router 752 secure"
 
-    async def test_request_description_v1(self) -> None:
+    async def test_request_description_v1(self, time_travel: EventLoopClockAdvancer) -> None:
         """Test request_description function with Core v1 device."""
         xknx = XKNX()
         local_addr = ("127.0.0.1", 12345)
@@ -127,7 +130,7 @@ class TestSelfDescription:
                     gateway = await request_description(xknx, remote_addr[0])
 
                 tg.start_soon(_get_gateway)
-                await anyio.sleep(0)
+                await time_travel(0)
                 transport_connect_mock.assert_called_once_with()
                 assert transport_send_mock.call_count == 1
                 assert isinstance(
@@ -147,7 +150,7 @@ class TestSelfDescription:
             assert gateway.tunnelling_requires_secure is None
             assert gateway.individual_address == IndividualAddress("2.0.0")
 
-    async def test_request_description_extended(self) -> None:
+    async def test_request_description_extended(self, time_travel: EventLoopClockAdvancer) -> None:
         """Test request_description function with Core v2 device."""
         xknx = XKNX()
         local_addr = ("127.0.0.1", 12345)
@@ -185,7 +188,7 @@ class TestSelfDescription:
                     gateway = await request_description(xknx, remote_addr[0])
 
                 tg.start_soon(_get_gateway)
-                await anyio.sleep(0)
+                await time_travel(0)
                 transport_connect_mock.assert_called_once_with()
                 assert transport_send_mock.call_count == 1
                 assert isinstance(
@@ -199,7 +202,7 @@ class TestSelfDescription:
                     remote_addr,
                 )
 
-                await anyio.sleep(0)
+                await time_travel(0)
                 assert transport_send_mock.call_count == 2
                 assert isinstance(
                     transport_send_mock.call_args[0][0].body, SearchRequestExtended

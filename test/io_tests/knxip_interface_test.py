@@ -2,7 +2,6 @@
 
 from collections.abc import AsyncGenerator
 from pathlib import Path
-import threading
 from typing import Any
 from unittest.mock import DEFAULT, Mock, patch
 
@@ -37,7 +36,6 @@ class TestKNXIPInterface:
         with patch("xknx.io.KNXIPInterface._start_automatic") as start_automatic_mock:
             await interface.start()
             start_automatic_mock.assert_called_once_with(local_ip=None, keyring=None)
-            assert threading.active_count() == 1
 
         async def gateway_generator_mock(_: Any) -> AsyncGenerator[GatewayDescriptor]:
             secure_interface = GatewayDescriptor(

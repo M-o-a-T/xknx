@@ -93,7 +93,7 @@ async def test_ack_timeout(time_travel: EventLoopClockAdvancer, xknx:XKNX) -> No
                 expected=apci.DeviceDescriptorResponse,
             ),
         )
-        await anyio.sleep(0)
+        await time_travel(0)
         assert xknx.cemi_handler.send_telegram.call_args_list == [
             call(device_desc_read),
         ]
@@ -267,7 +267,7 @@ async def test_p2p_rate_limit(
                 expected=apci.DeviceDescriptorResponse,
             ),
         )
-        await anyio.sleep(0)
+        await time_travel(0)
         send_responses(0)
     assert task.error is None
 
@@ -282,7 +282,7 @@ async def test_p2p_rate_limit(
                 expected=apci.DeviceDescriptorResponse,
             ),
         )
-        await anyio.sleep(0)
+        await time_travel(0)
 
         if rate_limit:
             await time_travel(0.5 / rate_limit)

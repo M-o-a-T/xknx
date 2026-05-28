@@ -84,7 +84,7 @@ class TestTaskRegistry:
         xknx.connection_manager.connection_state_changed(
             XknxConnectionState.DISCONNECTED
         )
-        await anyio.sleep(0)
+        await anyio.sleep(0.01)
         assert task.done()
         assert cancelled.is_set()
 

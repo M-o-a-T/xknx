@@ -243,19 +243,21 @@ class TestDateTime:
         xknx.connection_manager.connection_state_changed(XknxConnectionState.CONNECTED)
         test_device = TimeDevice(xknx, "TestDateTime", group_address="1/2/3")
         xknx.devices.async_add(test_device)
-        async with xknx:
-            # initial time telegram
-            await time_travel(0)
-            process_telegram_outgoing_mock.assert_called_once()
-            process_telegram_outgoing_mock.reset_mock()
-            # repeated time telegram
-            await time_travel(BROADCAST_MINUTES * 60)
-            process_telegram_outgoing_mock.assert_called_once()
-            process_telegram_outgoing_mock.reset_mock()
-            # remove device - no more telegrams
-            xknx.devices.async_remove(test_device)
-            await time_travel(BROADCAST_MINUTES * 60)
-            process_telegram_outgoing_mock.assert_not_called()
+        await xknx.telegram_queue.start()
+        xknx.devices.async_start_device_tasks()
+        # initial time telegram
+        await time_travel(0)
+        process_telegram_outgoing_mock.assert_called_once()
+        process_telegram_outgoing_mock.reset_mock()
+        # repeated time telegram
+        await time_travel(BROADCAST_MINUTES * 60)
+        process_telegram_outgoing_mock.assert_called_once()
+        process_telegram_outgoing_mock.reset_mock()
+        # remove device - no more telegrams
+        xknx.devices.async_remove(test_device)
+        await time_travel(BROADCAST_MINUTES * 60)
+        process_telegram_outgoing_mock.assert_not_called()
+        await xknx.telegram_queue.stop()
 
     @patch("xknx.core.TelegramQueue.process_telegram_outgoing", new_callable=AsyncMock)
     async def test_no_background_task(
@@ -273,11 +275,11 @@ class TestDateTime:
             localtime=False,
         )
         xknx.devices.async_add(test_device)
-        async with xknx:
-            assert test_device._broadcast_task is None
-            # no initial time telegram
-            await time_travel(0)
-            process_telegram_outgoing_mock.assert_not_called()
-            # no repeated time telegram
-            await time_travel(BROADCAST_MINUTES * 60)
-            process_telegram_outgoing_mock.assert_not_called()
+        xknx.devices.async_start_device_tasks()
+        assert test_device._broadcast_task is None
+        # no initial time telegram
+        await time_travel(0)
+        process_telegram_outgoing_mock.assert_not_called()
+        # no repeated time telegram
+        await time_travel(BROADCAST_MINUTES * 60)
+        process_telegram_outgoing_mock.assert_not_called()

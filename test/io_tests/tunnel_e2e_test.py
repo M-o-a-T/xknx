@@ -22,6 +22,12 @@ from ..conftest import KnxdEndpoint
 pytestmark = pytest.mark.anyio
 
 
+@pytest.fixture(params=["asyncio", "trio"])
+def anyio_backend(request: pytest.FixtureRequest) -> object:
+    """Use real clocks for e2e tests — MockClock breaks real-network I/O."""
+    return request.param
+
+
 def _make_config(knxd: KnxdEndpoint) -> ConnectionConfig:
     return ConnectionConfig(
         connection_type=ConnectionType.TUNNELING,
@@ -108,8 +114,9 @@ async def test_tunnel_underlying_objects_use_xknx_taskgroup(
     async with XKNX(connection_config=_make_config(knxd_server)) as xknx:
         tunnel = xknx.knxip_interface._interface  # type: ignore[attr-defined]
         assert isinstance(tunnel, UDPTunnel)
-        # Yield once so ``start_soon`` callbacks above can actually run.
-        await anyio.sleep(0)
+        # Yield multiple times to let start_soon tasks run (Trio needs more than one checkpoint).
+        for _ in range(5):
+            await anyio.sleep(0)
         # Heartbeat scope is set up via xknx.tg.start_soon
         assert tunnel._heartbeat_scope is not None
         # Listener scope is set up via xknx.tg.start_soon

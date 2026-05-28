@@ -110,6 +110,9 @@ class TestDataSecure:
             send_tg.start_soon(
                 self.xknx.cemi_handler.send_telegram, test_telegram
             )
+            # Yield twice: Trio needs two checkpoints before a start_soon task runs
+            # to its first await (one to enter the task, one to let it proceed to await).
+            await anyio.sleep(0)
             await anyio.sleep(0)
             # Frame is passed to DataSecure class. Encryption is not tested here.
             mock_ds_outgoing_cemi.assert_called_once()

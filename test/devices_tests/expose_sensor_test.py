@@ -183,8 +183,9 @@ class TestExposeSensor:
     #
     # HAS GROUP ADDRESS
     #
-    def test_has_group_address(self, xknx:XKNX) -> None:
+    def test_has_group_address(self) -> None:
         """Test expose sensor has group address."""
+        xknx = XKNX()
         expose_sensor = ExposeSensor(
             xknx, "TestSensor", value_type="temperature", group_address="1/2/3"
         )
@@ -384,7 +385,7 @@ class TestExposeSensor:
             ),
         ]
 
-        await xknx.stop()
+        await xknx.telegram_queue.stop()
 
     async def test_cooldown_read_request(
             self, time_travel: EventLoopClockAdvancer, xknx:XKNX
@@ -429,7 +430,7 @@ class TestExposeSensor:
         await time_travel(3)  # 15 after GroupValueWrite, 10 after GroupValueResponse
         assert expose_sensor_cd._cooldown_task.done() is True
 
-        await xknx.stop()
+        await xknx.telegram_queue.stop()
 
     async def test_set_same_payload(self, time_travel: EventLoopClockAdvancer, xknx:XKNX) -> None:
         """Test expose sensor with similar payloads in cooldown."""
@@ -500,7 +501,10 @@ class TestExposeSensor:
             periodic_send=10,
         )
         xknx.devices.async_add(expose_sensor)
-        await xknx.start()
+        xknx.task_registry.start()
+        await xknx.telegram_queue.start()
+        xknx.devices.async_start_device_tasks()
+        xknx.started.set()
 
         test_telegram = Telegram(
             destination_address=GroupAddress("1/2/3"),
@@ -577,4 +581,4 @@ class TestExposeSensor:
         await time_travel(10)
         xknx.cemi_handler.send_telegram.assert_not_called()
 
-        await xknx.stop()
+        await xknx.telegram_queue.stop()

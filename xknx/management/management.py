@@ -165,20 +165,14 @@ class BroadcastContext:
         """Initialize BroadcastContext class."""
         self.queue: _Queue[Telegram] = _Queue()
 
-    async def receive(
-        self,
-        timeout: float | None = 3,
-    ) -> AsyncGenerator[Telegram, None]:
-        """Receive telegrams from the broadcast context."""
-        try:
-            with anyio.fail_after(timeout):
-                while True:
-                    try:
-                        yield await self.queue.get()
-                    except GeneratorExit:
-                        return
-        except TimeoutError:
-            return
+    async def receive(self) -> AsyncGenerator[Telegram, None]:
+        """Yield telegrams from the broadcast context indefinitely.
+        """
+        while True:
+            try:
+                yield await self.queue.get()
+            except GeneratorExit:
+                return
 
 
 class P2PConnection:

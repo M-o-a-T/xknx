@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+import anyio
+
 from xknx.exceptions import (
     ManagementConnectionError,
     ManagementConnectionRefused,
@@ -96,13 +98,14 @@ async def nm_individual_address_read(
     # initialize queue or event handler gathering broadcasts
     async with xknx.management.broadcast() as bc_context:
         await xknx.management.send_broadcast(apci.IndividualAddressRead())
-        async for result in bc_context.receive(timeout=timeout):
-            if isinstance(result.payload, apci.IndividualAddressResponse):
-                addresses.append(result.source_address)
-                if raise_if_multiple and (len(addresses) > 1):
-                    raise ManagementConnectionError(
-                        "More than one KNX device is in programming mode."
-                    )
+        with anyio.move_on_after(timeout):
+            async for result in bc_context.receive():
+                if isinstance(result.payload, apci.IndividualAddressResponse):
+                    addresses.append(result.source_address)
+                    if raise_if_multiple and (len(addresses) > 1):
+                        raise ManagementConnectionError(
+                            "More than one KNX device is in programming mode."
+                        )
     return addresses
 
 
@@ -198,12 +201,13 @@ async def nm_individual_address_serial_number_read(
         await xknx.management.send_broadcast(
             payload=apci.IndividualAddressSerialRead(serial=serial)
         )
-        async for result in bc_context.receive(timeout=timeout):
-            if (
-                isinstance(result.payload, apci.IndividualAddressSerialResponse)
-                and result.payload.serial == serial
-            ):
-                return result.source_address
+        with anyio.move_on_after(timeout):
+            async for result in bc_context.receive():
+                if (
+                    isinstance(result.payload, apci.IndividualAddressSerialResponse)
+                    and result.payload.serial == serial
+                ):
+                    return result.source_address
 
     return None
 

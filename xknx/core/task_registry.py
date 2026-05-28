@@ -60,14 +60,17 @@ class Task:
         # Create the cancel scope synchronously so ``done()`` reflects the
         # ``started`` state even before the scheduled coroutine has actually
         # been entered.
-        self._scope = anyio.CancelScope()
-        self.xknx.tg.start_soon(self._run, name=self.name)
+        scope = anyio.CancelScope()
+        self._scope = scope
+        self.xknx.tg.start_soon(self._run, scope, name=self.name)
 
-    async def _run(self) -> None:
+    async def _run(self, scope: anyio.CancelScope) -> None:
         """Run the task body inside the cancel scope created by ``_start``."""
-        scope = self._scope
-        if scope is None:
-            # ``cancel()`` was called before we got to run
+        if scope.cancel_called:
+            # ``cancel()`` was called before we got to run; clear _scope if it
+            # still points to this (now-abandoned) scope so done() reflects reality
+            if self._scope is scope:
+                self._scope = None
             return
         try:
             with scope:

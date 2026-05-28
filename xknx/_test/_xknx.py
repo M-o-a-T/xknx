@@ -6,9 +6,7 @@ Use this in tests that need to interact with an :class:`xknx.XKNX` instance
 ``xknx.tg.start_soon(...)`` work immediately.
 
 Tests that exercise the full lifecycle (e.g. against a real ``knxd``
-daemon) should use the regular :class:`xknx.XKNX` class instead - that
-class is structured-concurrency-safe and runs on both ``asyncio`` and
-``trio``.
+daemon) should use the regular :class:`xknx.XKNX` class instead.
 """
 
 from __future__ import annotations

@@ -25,53 +25,110 @@ def anyio_backend() -> str:
     """Run async tests on asyncio.
 
     xknx still has hard dependencies on the running event loop being asyncio
-    (e.g. ``anyio.create_udp_socket`` works on top of asyncio sockets).
+    (e.g. asyncio.ensure_future calls in _adhoc.py, asyncio socket APIs).
+
+    The EventLoopClockAdvancer class has full Trio support, but the
+    application code is not yet fully Trio-compatible.
     """
     return "asyncio"
 
 
 class EventLoopClockAdvancer:
-    """Advance the asyncio event loop's monotonic clock to fast-forward sleeps.
+    """Advance the event-loop clock to fast-forward sleeps.
 
-    Adapted from the original asyncio-based implementation; works because the
-    anyio asyncio backend ultimately uses ``loop.time()`` for its deadlines.
+    Works under asyncio (monkey-patches loop.time) and under Trio
+    (wraps a trio.testing.MockClock).
     """
 
-    __slots__ = ("_base_time", "loop", "offset")
+    __slots__ = ("_base_time", "_loop", "_trio_clock", "offset")
 
-    def __init__(self, loop: object) -> None:
-        import asyncio  # local import to avoid pulling asyncio in unconditionally
+    def __init__(
+        self,
+        loop: object = None,
+        *,
+        trio_clock: object = None,
+    ) -> None:
+        self._trio_clock = trio_clock
+        if trio_clock is None:
+            # asyncio path
+            import asyncio  # local import to avoid pulling asyncio unconditionally
 
-        if loop is None:
-            loop = asyncio.get_running_loop()
-        self.loop = loop
-        self.offset = 0.0
-        self._base_time = loop.time  # type: ignore[attr-defined]
-        # incorporate the offset into loop.time so anyio's clock follows along
-        self.loop.time = self.time  # type: ignore[attr-defined,method-assign]
+            if loop is None:
+                loop = asyncio.get_running_loop()
+            self._loop = loop
+            self.offset = 0.0
+            self._base_time = self._loop.time  # type: ignore[attr-defined]
+            # incorporate the offset into loop.time so anyio's clock follows along
+            self._loop.time = self._time  # type: ignore[attr-defined,method-assign]
+        else:
+            # Trio path — clock is controlled via MockClock.jump()
+            self._loop = None
+            self._base_time = None
+            self.offset = 0.0  # unused but keeps slot consistent
 
-    def time(self) -> float:
+    def _time(self) -> float:
         return self._base_time() + self.offset  # type: ignore[no-any-return]
 
     async def _exhaust_callbacks(self) -> None:
         # ``_ready`` is a private asyncio implementation detail but used by
         # the original implementation as well.
-        while getattr(self.loop, "_ready", []):  # noqa: ASYNC110
+        while getattr(self._loop, "_ready", []):  # noqa: ASYNC110
             await anyio.sleep(0)
 
     async def __call__(self, seconds: float) -> None:
-        await self._exhaust_callbacks()
-        if seconds > 0:
-            self.offset += seconds
-            await anyio.sleep(0)
+        try:
+            import sniffio
+        except ImportError:
+            current_lib = "asyncio"
+        else:
+            current_lib = sniffio.current_async_library()
+
+        if current_lib == "trio":
+            import trio.testing
+            from trio._core._run import GLOBAL_RUN_CONTEXT
+
+            await trio.testing.wait_all_tasks_blocked()
+            if seconds > 0:
+                # Access the runner's clock directly to ensure we're using the right one
+                runner = GLOBAL_RUN_CONTEXT.runner
+                runner.clock.jump(seconds)  # type: ignore[union-attr]
+                # Let newly-woken tasks run repeatedly until everything settles
+                while True:
+                    before_time = runner.clock.current_time()  # type: ignore[union-attr]
+                    await trio.testing.wait_all_tasks_blocked(cushion=0.001)
+                    after_time = runner.clock.current_time()  # type: ignore[union-attr]
+                    # If the clock didn't advance, we've settled
+                    if before_time == after_time:
+                        break
+        else:  # asyncio
             await self._exhaust_callbacks()
+            if seconds > 0:
+                self.offset += seconds
+                await anyio.sleep(0)
+                await self._exhaust_callbacks()
 
 
 @pytest.fixture
-async def time_travel() -> EventLoopClockAdvancer:
-    """Fast-forward the asyncio event loop clock."""
-    import asyncio
+def _trio_mock_clock() -> object:
+    """Create a Trio MockClock for injection before the runner starts."""
+    import trio.testing
 
+    return trio.testing.MockClock()
+
+
+@pytest.fixture
+async def time_travel(_trio_mock_clock: object) -> EventLoopClockAdvancer:
+    """Fast-forward the event-loop clock (asyncio or Trio)."""
+    try:
+        import sniffio
+        backend = sniffio.current_async_library()
+    except (ImportError, sniffio.AsyncLibraryNotFoundError):
+        backend = "asyncio"
+
+    if backend == "trio":
+        return EventLoopClockAdvancer(trio_clock=_trio_mock_clock)
+
+    import asyncio
     return EventLoopClockAdvancer(asyncio.get_running_loop())
 
 

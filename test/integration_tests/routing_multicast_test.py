@@ -18,10 +18,6 @@ from xknx.telegram.tpci import TDataGroup
 pytestmark = pytest.mark.anyio
 
 
-@pytest.fixture(params=["asyncio", "trio"])
-def anyio_backend(request: pytest.FixtureRequest) -> str:
-    return request.param
-
 # RFC 4727 multicast group for testing purposes
 # to not mess with live installations when running tests
 EXPERIMENTAL_MCAST_GRP: Final = "224.0.0.254"

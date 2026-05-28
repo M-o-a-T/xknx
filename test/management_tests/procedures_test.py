@@ -21,9 +21,8 @@ from xknx.telegram import (
 from ..conftest import EventLoopClockAdvancer, spawn
 
 
-async def test_dm_restart() -> None:
+async def test_dm_restart(xknx:XKNX) -> None:
     """Test dm_restart."""
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     individual_address = IndividualAddress("4.0.10")
 
@@ -45,9 +44,8 @@ async def test_dm_restart() -> None:
     ]
 
 
-async def test_nm_individual_address_check_success() -> None:
+async def test_nm_individual_address_check_success(xknx:XKNX) -> None:
     """Test nm_individual_address_check."""
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     individual_address = IndividualAddress("4.0.10")
 
@@ -85,9 +83,8 @@ async def test_nm_individual_address_check_success() -> None:
     assert task.result
 
 
-async def test_nm_individual_address_check_refused() -> None:
+async def test_nm_individual_address_check_refused(xknx:XKNX) -> None:
     """Test nm_individual_address_check."""
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     individual_address = IndividualAddress("4.0.10")
 
@@ -123,10 +120,9 @@ async def test_nm_individual_address_check_refused() -> None:
     assert task.result
 
 
-async def test_nm_individual_address_read(time_travel: EventLoopClockAdvancer) -> None:
+async def test_nm_individual_address_read(time_travel: EventLoopClockAdvancer, xknx:XKNX) -> None:
     """Test nm_individual_address_read."""
     _timeout = 2
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     individual_address_1 = IndividualAddress("1.1.4")
     individual_address_2 = IndividualAddress("15.15.255")
@@ -161,10 +157,9 @@ async def test_nm_individual_address_read(time_travel: EventLoopClockAdvancer) -
     assert task.result
 
 
-async def test_nm_individual_address_read_multiple() -> None:
+async def test_nm_individual_address_read_multiple(xknx:XKNX) -> None:
     """Test nm_individual_address_read."""
     _timeout = 2
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     individual_address_1 = IndividualAddress("1.1.4")
     individual_address_2 = IndividualAddress("15.15.255")
@@ -202,9 +197,9 @@ async def test_nm_individual_address_read_multiple() -> None:
     assert isinstance(task.error, ManagementConnectionError)
 
 
-async def test_nm_individual_address_write(time_travel: EventLoopClockAdvancer) -> None:
+async def test_nm_individual_address_write(time_travel: EventLoopClockAdvancer,
+                                           xknx:XKNX) -> None:
     """Test nm_individual_address_write."""
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     individual_address_old = IndividualAddress("15.15.255")
     individual_address_new = IndividualAddress("1.1.4")
@@ -290,9 +285,9 @@ async def test_nm_individual_address_write(time_travel: EventLoopClockAdvancer) 
 
 async def test_nm_individual_address_write_two_devices_in_programming_mode(
     time_travel: EventLoopClockAdvancer,
+    xknx:XKNX,
 ) -> None:
     """Test nm_individual_address_write."""
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     individual_address_old = IndividualAddress("15.15.255")
     individual_address_new = IndividualAddress("1.1.4")
@@ -347,9 +342,9 @@ async def test_nm_individual_address_write_two_devices_in_programming_mode(
 
 async def test_nm_individual_address_write_no_device_programming_mode(
     time_travel: EventLoopClockAdvancer,
+    xknx:XKNX,
 ) -> None:
     """Test nm_individual_address_write."""
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     individual_address_new = IndividualAddress("1.1.4")
 
@@ -401,9 +396,9 @@ async def test_nm_individual_address_write_no_device_programming_mode(
 
 async def test_nm_individual_address_write_address_found(
     time_travel: EventLoopClockAdvancer,
+    xknx:XKNX,
 ) -> None:
     """Test nm_individual_address_write."""
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     individual_address = IndividualAddress("1.1.4")
 
@@ -474,9 +469,9 @@ async def test_nm_individual_address_write_address_found(
 
 async def test_nm_individual_address_write_programming_failed(
     time_travel: EventLoopClockAdvancer,
+    xknx:XKNX,
 ) -> None:
     """Test nm_individual_address_write."""
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     individual_address_old = IndividualAddress("15.15.255")
     individual_address_new = IndividualAddress("1.1.4")
@@ -547,9 +542,9 @@ async def test_nm_individual_address_write_programming_failed(
 
 async def test_nm_individual_address_write_address_found_other_in_programming_mode(
     time_travel: EventLoopClockAdvancer,
+    xknx:XKNX,
 ) -> None:
     """Test nm_individual_address_write."""
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     individual_address = IndividualAddress("1.1.5")
     individual_address_pgm = IndividualAddress("1.1.4")
@@ -623,10 +618,10 @@ async def test_nm_individual_address_write_address_found_other_in_programming_mo
 
 async def test_nm_individual_address_serial_number_read(
     time_travel: EventLoopClockAdvancer,
+    xknx:XKNX,
 ) -> None:
     """Test nm_individual_address_serial_number_read."""
 
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     individual_address = IndividualAddress("1.1.5")
     serial_number = b"aabbccddeeff"
@@ -663,10 +658,10 @@ async def test_nm_individual_address_serial_number_read(
 
 async def test_nm_individual_address_serial_number_read_fail(
     time_travel: EventLoopClockAdvancer,
+    xknx:XKNX,
 ) -> None:
     """Test nm_individual_address_serial_number_read."""
 
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     serial_number = b"aabbccddeeff"
 
@@ -694,10 +689,10 @@ async def test_nm_individual_address_serial_number_read_fail(
 
 async def test_nm_individual_address_serial_number_write(
     time_travel: EventLoopClockAdvancer,
+    xknx:XKNX,
 ) -> None:
     """Test nm_individual_address_serial_number_write."""
 
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     serial_number = b"aabbccddeeff"
     individual_address = IndividualAddress("1.1.5")
@@ -741,10 +736,10 @@ async def test_nm_individual_address_serial_number_write(
 
 async def test_nm_individual_address_serial_number_write_fail_no_response(
     time_travel: EventLoopClockAdvancer,
+    xknx:XKNX,
 ) -> None:
     """Test nm_individual_address_serial_number_write."""
 
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     serial_number = b"aabbccddeeff"
     individual_address = IndividualAddress("1.1.5")
@@ -782,10 +777,10 @@ async def test_nm_individual_address_serial_number_write_fail_no_response(
 
 async def test_nm_individual_address_serial_number_write_fail_wrong_address(
     time_travel: EventLoopClockAdvancer,
+    xknx:XKNX,
 ) -> None:
     """Test nm_individual_address_serial_number_write."""
 
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     serial_number = b"aabbccddeeff"
     individual_address_tx = IndividualAddress("1.1.5")

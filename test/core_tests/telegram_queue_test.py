@@ -19,10 +19,8 @@ class TestTelegramQueue:
     #
     # TEST START, RUN, STOP
     #
-    async def test_start(self) -> None:
+    async def test_start(self, xknx: XKNX) -> None:
         """Test start, run and stop."""
-
-        xknx = XKNX()
 
         telegram_in = Telegram(
             destination_address=GroupAddress("1/2/3"),
@@ -50,58 +48,57 @@ class TestTelegramQueue:
     @patch("anyio.sleep", new_callable=AsyncMock)
     async def test_rate_limit(self, async_sleep_mock: AsyncMock) -> None:
         """Test rate limit."""
-        xknx = XKNX(
-            rate_limit=20,  # 50 ms per outgoing telegram
-        )
-        sleep_time = 0.05  # 1 / 20
+        async with anyio.create_task_group() as tg:
+            xknx = XKNX(tg, rate_limit=20)
+            xknx._start()
+            sleep_time = 0.05  # 1 / 20
 
-        telegram_in = Telegram(
-            destination_address=GroupAddress("1/2/3"),
-            direction=TelegramDirection.INCOMING,
-            payload=GroupValueWrite(DPTBinary(1)),
-        )
+            telegram_in = Telegram(
+                destination_address=GroupAddress("1/2/3"),
+                direction=TelegramDirection.INCOMING,
+                payload=GroupValueWrite(DPTBinary(1)),
+            )
 
-        telegram_out = Telegram(
-            destination_address=GroupAddress("1/2/3"),
-            direction=TelegramDirection.OUTGOING,
-            payload=GroupValueWrite(DPTBinary(1)),
-        )
-        telegram_internal = Telegram(
-            direction=TelegramDirection.OUTGOING,
-            payload=GroupValueWrite(DPTBinary(1)),
-            destination_address=InternalGroupAddress("i-test"),
-        )
-        await xknx.telegram_queue.start()
+            telegram_out = Telegram(
+                destination_address=GroupAddress("1/2/3"),
+                direction=TelegramDirection.OUTGOING,
+                payload=GroupValueWrite(DPTBinary(1)),
+            )
+            telegram_internal = Telegram(
+                direction=TelegramDirection.OUTGOING,
+                payload=GroupValueWrite(DPTBinary(1)),
+                destination_address=InternalGroupAddress("i-test"),
+            )
+            await xknx.telegram_queue.start()
 
-        # no sleep for incoming telegrams
-        xknx.telegrams.put_nowait(telegram_in)
-        xknx.telegrams.put_nowait(telegram_in)
-        await xknx.telegrams.join()
-        assert async_sleep_mock.call_count == 0
+            # no sleep for incoming telegrams
+            xknx.telegrams.put_nowait(telegram_in)
+            xknx.telegrams.put_nowait(telegram_in)
+            await xknx.telegrams.join()
+            assert async_sleep_mock.call_count == 0
 
-        # sleep for outgoing telegrams
-        xknx.telegrams.put_nowait(telegram_out)
-        xknx.telegrams.put_nowait(telegram_out)
-        await xknx.telegrams.join()
-        assert async_sleep_mock.call_count == 2
-        async_sleep_mock.assert_called_with(sleep_time)
+            # sleep for outgoing telegrams
+            xknx.telegrams.put_nowait(telegram_out)
+            xknx.telegrams.put_nowait(telegram_out)
+            await xknx.telegrams.join()
+            assert async_sleep_mock.call_count == 2
+            async_sleep_mock.assert_called_with(sleep_time)
 
-        async_sleep_mock.reset_mock()
-        # no sleep for internal group address telegrams
-        xknx.telegrams.put_nowait(telegram_internal)
-        xknx.telegrams.put_nowait(telegram_internal)
-        await xknx.telegrams.join()
-        async_sleep_mock.assert_not_called()
+            async_sleep_mock.reset_mock()
+            # no sleep for internal group address telegrams
+            xknx.telegrams.put_nowait(telegram_internal)
+            xknx.telegrams.put_nowait(telegram_internal)
+            await xknx.telegrams.join()
+            async_sleep_mock.assert_not_called()
 
-        await xknx.telegram_queue.stop()
+            await xknx.telegram_queue.stop()
+            xknx._stop()
 
     #
     # TEST REGISTER
     #
-    async def test_register(self) -> None:
+    async def test_register(self, xknx: XKNX) -> None:
         """Test telegram_received_callback after state of switch was changed."""
-
-        xknx = XKNX()
         telegram_received_cb = Mock()
         xknx.telegram_queue.register_telegram_received_cb(telegram_received_cb)
 
@@ -113,10 +110,8 @@ class TestTelegramQueue:
         await xknx.telegram_queue.process_telegram_incoming(telegram)
         telegram_received_cb.assert_called_once_with(telegram)
 
-    async def test_register_with_outgoing_telegrams(self) -> None:
+    async def test_register_with_outgoing_telegrams(self, xknx: XKNX) -> None:
         """Test telegram_received_callback with outgoing telegrams."""
-
-        xknx = XKNX()
         xknx.cemi_handler = AsyncMock()
         telegram_received_cb = Mock()
         xknx.telegram_queue.register_telegram_received_cb(
@@ -132,10 +127,8 @@ class TestTelegramQueue:
         await xknx.telegram_queue.process_telegram_outgoing(telegram)
         telegram_received_cb.assert_called_once_with(telegram)
 
-    async def test_register_with_outgoing_telegrams_does_not_trigger(self) -> None:
+    async def test_register_with_outgoing_telegrams_does_not_trigger(self, xknx: XKNX) -> None:
         """Test telegram_received_callback with outgoing telegrams."""
-
-        xknx = XKNX()
         xknx.cemi_handler = AsyncMock()
         telegram_received_cb = Mock()
         xknx.telegram_queue.register_telegram_received_cb(telegram_received_cb)
@@ -152,10 +145,8 @@ class TestTelegramQueue:
     #
     # TEST UNREGISTER
     #
-    async def test_unregister(self) -> None:
+    async def test_unregister(self, xknx: XKNX) -> None:
         """Test telegram_received_callback after state of switch was changed."""
-
-        xknx = XKNX()
         telegram_received_cb = Mock()
 
         callback = xknx.telegram_queue.register_telegram_received_cb(
@@ -175,10 +166,9 @@ class TestTelegramQueue:
     # TEST PROCESS
     #
     @patch("xknx.devices.Devices.devices_by_group_address")
-    async def test_process_to_device(self, devices_by_ga_mock: Mock) -> None:
+    async def test_process_to_device(self, devices_by_ga_mock: Mock, xknx: XKNX) -> None:
         """Test process_telegram_incoming for forwarding telegram to a device."""
 
-        xknx = XKNX()
         test_device = Mock()
         devices_by_ga_mock.return_value = [test_device]
 
@@ -192,9 +182,8 @@ class TestTelegramQueue:
         test_device.process.assert_called_once_with(telegram)
 
     @patch("xknx.devices.Devices.process")
-    async def test_process_to_callback(self, devices_process: MagicMock) -> None:
+    async def test_process_to_callback(self, devices_process: MagicMock, xknx: XKNX) -> None:
         """Test process_telegram_incoming with callback."""
-        xknx = XKNX()
         telegram_received_cb = Mock()
 
         xknx.telegram_queue.register_telegram_received_cb(telegram_received_cb)
@@ -208,10 +197,8 @@ class TestTelegramQueue:
         telegram_received_cb.assert_called_once_with(telegram)
         devices_process.assert_called_once_with(telegram)
 
-    async def test_callback_decoded_telegram_data(self) -> None:
+    async def test_callback_decoded_telegram_data(self, xknx: XKNX) -> None:
         """Test telegram_received_callback having decoded telegram data."""
-
-        xknx = XKNX()
         xknx.group_address_dpt.set({"1/2/3": {"main": 5, "sub": 1}})
         telegram_received_cb = Mock()
         xknx.telegram_queue.register_telegram_received_cb(telegram_received_cb)
@@ -236,9 +223,8 @@ class TestTelegramQueue:
         assert received.decoded_data is not None
         assert received.decoded_data.value == 50
 
-    async def test_outgoing(self) -> None:
+    async def test_outgoing(self, xknx: XKNX) -> None:
         """Test outgoing telegrams in telegram queue."""
-        xknx = XKNX()
 
         telegram = Telegram(
             destination_address=GroupAddress("1/2/3"),
@@ -311,9 +297,8 @@ class TestTelegramQueue:
     #
     # TEST NO FILTERS
     #
-    async def test_callback_no_filters(self) -> None:
+    async def test_callback_no_filters(self, xknx: XKNX) -> None:
         """Test telegram_received_callback after state of switch was changed."""
-        xknx = XKNX()
         telegram_received_cb = Mock()
 
         xknx.telegram_queue.register_telegram_received_cb(telegram_received_cb)
@@ -331,9 +316,8 @@ class TestTelegramQueue:
     #
     # TEST POSITIVE FILTERS
     #
-    async def test_callback_positive_address_filters(self) -> None:
+    async def test_callback_positive_address_filters(self, xknx: XKNX) -> None:
         """Test telegram_received_callback after state of switch was changed."""
-        xknx = XKNX()
         telegram_received_cb = Mock()
 
         xknx.telegram_queue.register_telegram_received_cb(
@@ -354,9 +338,8 @@ class TestTelegramQueue:
     #
     # TEST NEGATIVE FILTERS
     #
-    async def test_callback_negative_address_filters(self) -> None:
+    async def test_callback_negative_address_filters(self, xknx: XKNX) -> None:
         """Test telegram_received_callback after state of switch was changed."""
-        xknx = XKNX()
         telegram_received_cb = Mock()
 
         xknx.telegram_queue.register_telegram_received_cb(
@@ -374,9 +357,8 @@ class TestTelegramQueue:
 
         telegram_received_cb.assert_not_called()
 
-    async def test_callback_group_addresses(self) -> None:
+    async def test_callback_group_addresses(self, xknx: XKNX) -> None:
         """Test telegram_received_callback after state of switch was changed."""
-        xknx = XKNX()
         telegram_received_cb_one = Mock()
         telegram_received_cb_two = Mock()
 
@@ -498,10 +480,10 @@ class TestTelegramQueue:
         ],
     )
     def test_data_secure_group_key_issue_callback(
-        self, raw_cemi_data_secure: bytes, should_callback_called: bool
+        self, raw_cemi_data_secure: bytes, should_callback_called: bool,
+        xknx:XKNX,
     ) -> None:
         """Test incoming undecodable DataSecure Telegram callback."""
-        xknx = XKNX()
         xknx.current_address = IndividualAddress("5.0.1")
 
         data_secure_issue_cb = Mock()

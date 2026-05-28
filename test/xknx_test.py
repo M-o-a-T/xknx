@@ -11,6 +11,7 @@ from xknx import XKNX
 from xknx.exceptions import CommunicationError
 from xknx.io import ConnectionConfig, ConnectionType
 
+from .conftest import ungroup
 
 class TestXknxModule:
     """Test class for XKNX."""
@@ -70,14 +71,10 @@ class TestXknxModule:
     ) -> None:
         """Test xknx start and stop with connection config."""
         connection_config = ConnectionConfig(connection_type=ConnectionType.TUNNELING)
-        xknx = XKNX(connection_config=connection_config)
+        async with XKNX(connection_config=connection_config) as xknx:
+            start_mock.assert_called_once()
+            assert xknx.knxip_interface.connection_config == connection_config
 
-        await xknx.start()
-
-        start_mock.assert_called_once()
-        assert xknx.knxip_interface.connection_config == connection_config
-
-        await xknx.stop()
         assert xknx.knxip_interface._interface is None
         assert xknx.telegram_queue._consumer_done.is_set()
         assert not xknx.state_updater.started
@@ -102,12 +99,12 @@ class TestXknxModule:
         self, transport_connect_mock: AsyncMock, connection_config: ConnectionConfig
     ) -> None:
         """Test xknx start raising when socket can't be set up."""
-        xknx = XKNX(
-            state_updater=True,
-            connection_config=connection_config,
-        )
-        with pytest.raises(CommunicationError):
-            await xknx.start()
+        with pytest.raises(CommunicationError), ungroup:
+            async with XKNX(
+                state_updater=True,
+                connection_config=connection_config,
+            ) as xknx:
+                pass
         transport_connect_mock.assert_called_once()
         assert xknx.telegram_queue._consumer_done is None  # not started
         assert not xknx.state_updater.started

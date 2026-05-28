@@ -210,16 +210,16 @@ class TestSwitch:
         xknx = xknx_no_interface
         switch = Switch(xknx, "TestInput", group_address="1/2/3", reset_after=1)
         xknx.devices.async_add(switch)
-        async with xknx:
-            telegram_on = Telegram(
-                destination_address=GroupAddress("1/2/3"),
-                payload=GroupValueResponse(DPTBinary(1)),
-            )
-            switch.process(telegram_on)
-            assert switch.state
-            assert not switch._reset_task.done()
-            xknx.devices.async_remove(switch)
-            assert switch._reset_task.done()
+
+        telegram_on = Telegram(
+            destination_address=GroupAddress("1/2/3"),
+            payload=GroupValueResponse(DPTBinary(1)),
+        )
+        switch.process(telegram_on)
+        assert switch.state
+        assert not switch._reset_task.done()
+        xknx.devices.async_remove(switch)
+        assert switch._reset_task.done()
 
     async def test_process_callback(self) -> None:
         """Test process / reading telegrams from telegram queue. Test if callback was called."""

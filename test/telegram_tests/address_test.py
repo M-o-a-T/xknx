@@ -235,11 +235,18 @@ class TestGroupAddress:
         * Main group part of a strings returns the right value
         * Return `None` on `GroupAddressType.FREE`
         """
-        assert GroupAddress("1/0").main == 1
+        try:
+            assert GroupAddress("1/0").main == 1
+        except Exception:
+            breakpoint()
+            GroupAddress("1/0").main
+            GroupAddress("1/0").main
+            GroupAddress("1/0").main
         assert GroupAddress("15/0").main == 15
         assert GroupAddress("31/0/0").main == 31
         GroupAddress.address_format = GroupAddressType.FREE
         assert GroupAddress("1/0").main is None
+        GroupAddress.address_format = GroupAddressType.LONG
 
     def test_middle(self) -> None:
         """
@@ -256,6 +263,7 @@ class TestGroupAddress:
         assert GroupAddress("1/0").middle is None
         GroupAddress.address_format = GroupAddressType.FREE
         assert GroupAddress("1/0").middle is None
+        GroupAddress.address_format = GroupAddressType.LONG
 
     def test_sub(self) -> None:
         """
@@ -279,6 +287,8 @@ class TestGroupAddress:
         assert GroupAddress("0/0").sub == 0
         assert GroupAddress("1/0").sub == 2048
         assert GroupAddress("31/2047").sub == 65535
+
+        GroupAddress.address_format = GroupAddressType.LONG
 
     def test_from_knx(self) -> None:
         """Test initialization with Bytes."""

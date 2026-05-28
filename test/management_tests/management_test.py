@@ -25,9 +25,8 @@ from xknx.telegram import (
 from ..conftest import EventLoopClockAdvancer, spawn
 
 
-async def test_connect() -> None:
+async def test_connect(xknx:XKNX) -> None:
     """Test establishing connections."""
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     ia_1 = IndividualAddress("4.0.1")
     ia_2 = IndividualAddress("4.0.2")
@@ -73,9 +72,8 @@ async def test_connect() -> None:
     await xknx.management.connect(ia_1)
 
 
-async def test_ack_timeout(time_travel: EventLoopClockAdvancer) -> None:
+async def test_ack_timeout(time_travel: EventLoopClockAdvancer, xknx:XKNX) -> None:
     """Test ACK timeout handling."""
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     _ia = IndividualAddress("4.0.1")
 
@@ -112,9 +110,8 @@ async def test_ack_timeout(time_travel: EventLoopClockAdvancer) -> None:
     await conn.disconnect()
 
 
-async def test_failed_connect_disconnect() -> None:
+async def test_failed_connect_disconnect(xknx:XKNX) -> None:
     """Test failing connections."""
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     ia_1 = IndividualAddress("4.0.1")
 
@@ -139,11 +136,10 @@ async def test_failed_connect_disconnect() -> None:
         await conn_1.disconnect()
 
 
-async def test_reject_incoming_connection() -> None:
+async def test_reject_incoming_connection(xknx) -> None:
     """Test rejecting incoming transport connections."""
     # Note: incoming L_DATA.ind indication connection requests are rejected
     # L_DATA.req frames received from a tunnelling client are not yet supported
-    xknx = XKNX()
     individual_address = IndividualAddress("4.0.10")
 
     connect = Telegram(
@@ -163,9 +159,8 @@ async def test_reject_incoming_connection() -> None:
         assert send_telegram.call_args_list == [call(disconnect)]
 
 
-async def test_incoming_unexpected_numbered_telegram() -> None:
+async def test_incoming_unexpected_numbered_telegram(xknx:XKNX) -> None:
     """Test incoming unexpected numbered telegram is acked."""
-    xknx = XKNX()
     individual_address = IndividualAddress("4.0.10")
 
     device_desc_read = Telegram(
@@ -187,9 +182,8 @@ async def test_incoming_unexpected_numbered_telegram() -> None:
         assert send_telegram.call_args_list == [call(ack)]
 
 
-async def test_incoming_wrong_address() -> None:
+async def test_incoming_wrong_address(xknx:XKNX) -> None:
     """Test incoming telegrams addressed to different devices."""
-    xknx = XKNX()
     individual_address = IndividualAddress("4.0.10")
     other_address = IndividualAddress("4.0.11")
     assert xknx.current_address != other_address
@@ -220,9 +214,8 @@ async def test_incoming_wrong_address() -> None:
         send_telegram.assert_not_called()
 
 
-async def test_broadcast_message() -> None:
+async def test_broadcast_message(xknx:XKNX) -> None:
     """Test broadcast message sending."""
-    xknx = XKNX()
 
     test_telegram = Telegram(
         source_address=IndividualAddress("0.0.0"),
@@ -238,10 +231,10 @@ async def test_broadcast_message() -> None:
 
 @pytest.mark.parametrize("rate_limit", [0, 1])
 async def test_p2p_rate_limit(
-    time_travel: EventLoopClockAdvancer, rate_limit: int
+    time_travel: EventLoopClockAdvancer, rate_limit: int,
+    xknx:XKNX,
 ) -> None:
     """Test rate limit for P2P management connections."""
-    xknx = XKNX()
     xknx.cemi_handler = AsyncMock()
     ia = IndividualAddress("4.0.1")
 

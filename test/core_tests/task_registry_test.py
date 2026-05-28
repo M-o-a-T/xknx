@@ -22,9 +22,8 @@ class TestTaskRegistry:
     """Test class for task registry."""
 
     @pytest.mark.parametrize("target", ["async", "sync"])
-    async def test_start_task(self, target: str) -> None:
+    async def test_start_task(self, target: str, xknx:XKNX) -> None:
         """``start_task`` schedules the target and tracks completion."""
-        xknx = XKNX()
         mock = AsyncMock() if target == "async" else Mock()
 
         task = Task(name="test", target=mock)
@@ -37,19 +36,16 @@ class TestTaskRegistry:
         assert mock.call_count == 1
         assert task.done()
 
-    async def test_remove_task(self) -> None:
+    async def test_remove_task(self, xknx:XKNX) -> None:
         """Removing a registered task cancels it."""
-        xknx = XKNX()
         task = Task(name="test", target=Mock())
         xknx.task_registry.start_task(task)
         xknx.task_registry.remove_task(task)
         assert len(xknx.task_registry.tasks) == 0
         assert task.done()
 
-    async def test_stop(self) -> None:
+    async def test_stop(self, xknx:XKNX) -> None:
         """``stop`` cancels all registered tasks."""
-        xknx = XKNX()
-
         async def callback() -> None:
             await anyio.sleep(60)
             raise AssertionError("Task should have been cancelled")
@@ -61,9 +57,8 @@ class TestTaskRegistry:
         assert len(xknx.task_registry.tasks) == 0
         assert task.done()
 
-    async def test_reconnect_handling(self) -> None:
+    async def test_reconnect_handling(self, xknx:XKNX) -> None:
         """Restart-after-reconnect tasks follow connection state changes."""
-        xknx = XKNX()
         xknx.task_registry.start()
         assert len(xknx.connection_manager._connection_state_changed_cbs) == 1
         xknx.connection_manager.connection_state_changed(XknxConnectionState.CONNECTED)
@@ -107,9 +102,8 @@ class TestTaskRegistry:
         assert len(xknx.task_registry.tasks) == 0
         assert len(xknx.connection_manager._connection_state_changed_cbs) == 0
 
-    async def test_wait_before_start(self) -> None:
+    async def test_wait_before_start(self, xknx:XKNX) -> None:
         """``wait_before_start`` delays the target invocation."""
-        xknx = XKNX()
         mock = AsyncMock()
         task = Task(name="test", target=mock, wait_before_start=0.1)
         xknx.task_registry.start_task(task)
@@ -122,9 +116,8 @@ class TestTaskRegistry:
         assert mock.call_count == 1
         assert task.done()
 
-    async def test_wait_for_connection(self) -> None:
+    async def test_wait_for_connection(self, xknx:XKNX) -> None:
         """``wait_for_connection`` blocks until the bus is connected.``"""
-        xknx = XKNX()
         mock = Mock()
         task = Task(name="test", target=mock, wait_for_connection=True)
         xknx.task_registry.start_task(task)
@@ -138,9 +131,8 @@ class TestTaskRegistry:
         assert mock.call_count == 1
         assert task.done()
 
-    async def test_repeat_after(self) -> None:
+    async def test_repeat_after(self, xknx:XKNX) -> None:
         """``repeat_after`` runs the task in a loop."""
-        xknx = XKNX()
         mock = Mock()
         task = Task(name="test", target=mock, repeat_after=0.05)
         xknx.task_registry.start_task(task)
@@ -153,9 +145,8 @@ class TestTaskRegistry:
         await anyio.sleep(0)
         assert task.done()
 
-    async def test_wait_before_start_no_connection_with_restart(self) -> None:
+    async def test_wait_before_start_no_connection_with_restart(self, xknx:XKNX) -> None:
         """Reconnect-aware tasks restart with ``wait_before_start`` again."""
-        xknx = XKNX()
         xknx.task_registry.start()
         mock = Mock()
 
@@ -187,9 +178,8 @@ class TestTaskRegistry:
         with pytest.raises(RuntimeError, match="Task must be registered before start"):
             task._start()
 
-    async def test_background(self) -> None:
+    async def test_background(self, xknx:XKNX) -> None:
         """Background coroutines run via the XKNX task group."""
-        xknx = XKNX()
         ran = anyio.Event()
 
         async def callback() -> None:

@@ -128,7 +128,6 @@ async def test_read_group_value(
 async def test_tools_with_internal_addresses(xknx_no_interface: XKNX) -> None:
     """Test tools using internal addresses."""
     xknx = xknx_no_interface
-    await xknx.start()
 
     internal_address = "i-test"
     test_type = "1byte_unsigned"
@@ -150,4 +149,3 @@ async def test_tools_with_internal_addresses(xknx_no_interface: XKNX) -> None:
         xknx, internal_address, value_type=test_type
     )
     assert response_value == 1
-    await xknx.stop()

@@ -255,9 +255,8 @@ class TestBinarySensor:
         switch.process(telegram)
         after_update_callback.assert_called_once_with(switch)
 
-    async def test_process_group_value_response(self) -> None:
+    async def test_process_group_value_response(self, xknx) -> None:
         """Test process of GroupValueResponse telegrams."""
-        xknx = XKNX()
         switch = BinarySensor(
             xknx,
             "TestInput",

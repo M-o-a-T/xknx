@@ -29,16 +29,11 @@ class TestKNXIPInterface:
 
     knxkeys_file = Path(__file__).parent / "resources/testcase.knxkeys"
 
-    def setup_method(self) -> None:
-        """Set up test class."""
-        # pylint: disable=attribute-defined-outside-init
-        self.xknx = XKNX()
-
-    async def test_start_automatic_connection(self) -> None:
+    async def test_start_automatic_connection(self, xknx: XKNX) -> None:
         """Test starting automatic connection."""
         connection_config = ConnectionConfig()
         assert connection_config.connection_type == ConnectionType.AUTOMATIC
-        interface = knx_interface_factory(self.xknx, connection_config)
+        interface = knx_interface_factory(xknx, connection_config)
         with patch("xknx.io.KNXIPInterface._start_automatic") as start_automatic_mock:
             await interface.start()
             start_automatic_mock.assert_called_once_with(local_ip=None, keyring=None)
@@ -92,7 +87,7 @@ class TestKNXIPInterface:
             start_tunnelling_udp_mock.assert_called_once()
             start_routing_mock.assert_called_once()
 
-    async def test_start_automatic_with_keyring(self) -> None:
+    async def test_start_automatic_with_keyring(self, xknx: XKNX) -> None:
         """Test starting with automatic mode and keyring."""
         connection_config = ConnectionConfig(
             secure_config=SecureConfig(
@@ -101,7 +96,7 @@ class TestKNXIPInterface:
             )
         )
         assert connection_config.connection_type == ConnectionType.AUTOMATIC
-        interface = knx_interface_factory(self.xknx, connection_config)
+        interface = knx_interface_factory(xknx, connection_config)
 
         # in the test keyfile the only host is 1.0.0 - others shall be skipped
         async def gateway_generator_mock(_: Any) -> AsyncGenerator[GatewayDescriptor]:
@@ -133,7 +128,7 @@ class TestKNXIPInterface:
                 gateway_port=3671,
             )
 
-    async def test_start_automatic_with_keyring_and_ia(self) -> None:
+    async def test_start_automatic_with_keyring_and_ia(self, xknx: XKNX) -> None:
         """Test starting with automatic mode and keyring and individual address."""
         connection_config = ConnectionConfig(
             individual_address=IndividualAddress("1.0.12"),
@@ -143,7 +138,7 @@ class TestKNXIPInterface:
             ),
         )
         assert connection_config.connection_type == ConnectionType.AUTOMATIC
-        interface = knx_interface_factory(self.xknx, connection_config)
+        interface = knx_interface_factory(xknx, connection_config)
 
         # in the test keyfile the only host is 1.0.0 - others shall be skipped
         async def gateway_generator_mock(_: Any) -> AsyncGenerator[GatewayDescriptor]:
@@ -184,7 +179,7 @@ class TestKNXIPInterface:
             ),
         )
         assert invalid_config.connection_type == ConnectionType.AUTOMATIC
-        interface = knx_interface_factory(self.xknx, invalid_config)
+        interface = knx_interface_factory(xknx, invalid_config)
         with (
             patch(
                 "xknx.io.knxip_interface.GatewayScanner.async_scan",
@@ -194,7 +189,7 @@ class TestKNXIPInterface:
         ):
             await interface.start()
 
-    async def test_start_udp_tunnel_connection(self) -> None:
+    async def test_start_udp_tunnel_connection(self, xknx: XKNX) -> None:
         """Test starting UDP tunnel connection."""
         # without gateway_ip automatic is called
         gateway_ip = "127.0.0.2"
@@ -205,7 +200,7 @@ class TestKNXIPInterface:
         with patch(
             "xknx.io.KNXIPInterface._start_tunnelling_udp"
         ) as start_tunnelling_udp:
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             start_tunnelling_udp.assert_called_once_with(
                 gateway_ip=gateway_ip,
@@ -213,7 +208,7 @@ class TestKNXIPInterface:
                 local_ip=None,
             )
         with patch("xknx.io.tunnel.UDPTunnel.connect") as connect_udp:
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             assert isinstance(interface._interface, UDPTunnel)
             assert interface._interface.local_ip == "127.0.0.1"
@@ -228,7 +223,7 @@ class TestKNXIPInterface:
             )
             connect_udp.assert_called_once_with()
 
-    async def test_start_tcp_tunnel_connection(self) -> None:
+    async def test_start_tcp_tunnel_connection(self, xknx: XKNX) -> None:
         """Test starting TCP tunnel connection."""
         # without gateway_ip automatic is called
         gateway_ip = "127.0.0.2"
@@ -238,14 +233,14 @@ class TestKNXIPInterface:
         with patch(
             "xknx.io.KNXIPInterface._start_tunnelling_tcp"
         ) as start_tunnelling_tcp:
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             start_tunnelling_tcp.assert_called_once_with(
                 gateway_ip=gateway_ip,
                 gateway_port=3671,
             )
         with patch("xknx.io.tunnel.TCPTunnel.connect") as connect_tcp:
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             assert isinstance(interface._interface, TCPTunnel)
             assert interface._interface.gateway_ip == gateway_ip
@@ -257,7 +252,7 @@ class TestKNXIPInterface:
             )
             connect_tcp.assert_called_once_with()
 
-    async def test_start_tcp_tunnel_connection_with_ia(self) -> None:
+    async def test_start_tcp_tunnel_connection_with_ia(self, xknx: XKNX) -> None:
         """Test starting TCP tunnel connection requesting specific tunnel."""
         # without gateway_ip automatic is called
         gateway_ip = "127.0.0.2"
@@ -269,14 +264,14 @@ class TestKNXIPInterface:
         with patch(
             "xknx.io.KNXIPInterface._start_tunnelling_tcp"
         ) as start_tunnelling_tcp:
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             start_tunnelling_tcp.assert_called_once_with(
                 gateway_ip=gateway_ip,
                 gateway_port=3671,
             )
         with patch("xknx.io.tunnel.TCPTunnel.connect") as connect_tcp:
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             assert isinstance(interface._interface, TCPTunnel)
             assert interface._interface.gateway_ip == gateway_ip
@@ -289,7 +284,7 @@ class TestKNXIPInterface:
             )
             connect_tcp.assert_called_once_with()
 
-    async def test_start_routing_connection(self) -> None:
+    async def test_start_routing_connection(self, xknx: XKNX) -> None:
         """Test starting routing connection."""
         local_ip = "127.0.0.1"
         # set local_ip to avoid gateway scanner
@@ -297,12 +292,12 @@ class TestKNXIPInterface:
             connection_type=ConnectionType.ROUTING, local_ip=local_ip
         )
         with patch("xknx.io.KNXIPInterface._start_routing") as start_routing:
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             start_routing.assert_called_once_with(local_ip=local_ip)
 
         with patch("xknx.io.routing.Routing.connect") as connect_routing:
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             assert isinstance(interface._interface, Routing)
             assert interface._interface.local_ip == local_ip
@@ -313,32 +308,32 @@ class TestKNXIPInterface:
             )
             connect_routing.assert_called_once_with()
 
-    async def test_threaded_options_ignored(self) -> None:
+    async def test_threaded_options_ignored(self, xknx: XKNX) -> None:
         """After the anyio refactor ``threaded=True`` is silently ignored."""
         connection_config = ConnectionConfig(threaded=True)
         assert connection_config.connection_type == ConnectionType.AUTOMATIC
         with patch(
             "xknx.io.KNXIPInterface._start_automatic"
         ) as start_automatic_mock:
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             start_automatic_mock.assert_called_once_with(local_ip=None, keyring=None)
 
-    async def test_threaded_connection_unsuccessful_start(self) -> None:
+    async def test_threaded_connection_unsuccessful_start(self, xknx: XKNX) -> None:
         """Errors during the initial connection are propagated to the caller."""
         connection_config = ConnectionConfig(threaded=True)
         assert connection_config.connection_type == ConnectionType.AUTOMATIC
         with patch(
             "xknx.io.KNXIPInterface._start", side_effect=CommunicationError("Error")
         ):
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             with pytest.raises(CommunicationError):
                 await interface.start()
 
     async def test_threaded_connection_unsuccessful_start_DELETED(self) -> None:
         """Removed: superseded by ``test_threaded_connection_unsuccessful_start`` above."""
 
-    async def test_start_secure_connection_knx_keys_user_id(self) -> None:
+    async def test_start_secure_connection_knx_keys_user_id(self, xknx: XKNX) -> None:
         """Test starting a secure connection from a knxkeys file with user_id."""
         gateway_ip = "192.168.1.1"
         connection_config = ConnectionConfig(
@@ -365,7 +360,7 @@ class TestKNXIPInterface:
             ),
             patch("xknx.io.tunnel.SecureTunnel.connect") as connect_secure,
         ):
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             assert isinstance(interface._interface, SecureTunnel)
             assert interface._interface.gateway_ip == gateway_ip
@@ -383,7 +378,7 @@ class TestKNXIPInterface:
             )
             connect_secure.assert_called_once_with()
 
-    async def test_start_secure_connection_knx_keys_ia(self) -> None:
+    async def test_start_secure_connection_knx_keys_ia(self, xknx: XKNX) -> None:
         """Test starting a secure connection from a knxkeys file with individual address."""
         gateway_ip = "192.168.1.1"
         connection_config = ConnectionConfig(
@@ -401,7 +396,7 @@ class TestKNXIPInterface:
             ),
             patch("xknx.io.tunnel.SecureTunnel.connect") as connect_secure,
         ):
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             assert isinstance(interface._interface, SecureTunnel)
             assert interface._interface.gateway_ip == gateway_ip
@@ -419,7 +414,7 @@ class TestKNXIPInterface:
             )
             connect_secure.assert_called_once_with()
 
-    async def test_start_secure_connection_knx_keys_first_interface(self) -> None:
+    async def test_start_secure_connection_knx_keys_first_interface(self, xknx: XKNX) -> None:
         """Test starting a secure connection from a knxkeys file."""
         gateway_ip = "192.168.1.1"
         connection_config = ConnectionConfig(
@@ -458,7 +453,7 @@ class TestKNXIPInterface:
             ),
             patch("xknx.io.tunnel.SecureTunnel.connect") as connect_secure,
         ):
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             assert isinstance(interface._interface, SecureTunnel)
             assert interface._interface.gateway_ip == gateway_ip
@@ -476,7 +471,7 @@ class TestKNXIPInterface:
             )
             connect_secure.assert_called_once_with()
 
-    async def test_start_secure_with_manual_passwords(self) -> None:
+    async def test_start_secure_with_manual_passwords(self, xknx: XKNX) -> None:
         """Test starting a secure connection from manual passwords."""
         gateway_ip = "192.168.1.1"
         connection_config = ConnectionConfig(
@@ -489,7 +484,7 @@ class TestKNXIPInterface:
             ),
         )
         with patch("xknx.io.tunnel.SecureTunnel.connect") as connect_secure:
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             assert isinstance(interface._interface, SecureTunnel)
             assert interface._interface.gateway_ip == gateway_ip
@@ -544,7 +539,7 @@ class TestKNXIPInterface:
         ],
     )
     async def test_invalid_secure_error(
-        self, connection_config: ConnectionConfig
+        self, xknx: XKNX, connection_config: ConnectionConfig
     ) -> None:
         """Test ip secure invalid configurations."""
         gateway_ip = "192.168.1.1"
@@ -563,10 +558,10 @@ class TestKNXIPInterface:
             ),
             pytest.raises(InvalidSecureConfiguration),
         ):
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
 
-    async def test_invalid_user_password(self) -> None:
+    async def test_invalid_user_password(self, xknx: XKNX) -> None:
         """Test ip secure."""
         gateway_ip = "192.168.1.1"
         connection_config = ConnectionConfig(
@@ -577,10 +572,10 @@ class TestKNXIPInterface:
             ),
         )
         with pytest.raises(InvalidSecureConfiguration):
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
 
-    async def test_start_secure_routing_knx_keys(self) -> None:
+    async def test_start_secure_routing_knx_keys(self, xknx: XKNX) -> None:
         """Test starting a secure routing connection from a knxkeys file."""
         backbone_key = bytes.fromhex("cf89fd0f18f4889783c7ef44ee1f5e14")
         connection_config = ConnectionConfig(
@@ -590,7 +585,7 @@ class TestKNXIPInterface:
             ),
         )
         with patch("xknx.io.routing.SecureRouting.connect") as connect_secure:
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             assert isinstance(interface._interface, SecureRouting)
             assert interface._interface.backbone_key == backbone_key
@@ -605,7 +600,7 @@ class TestKNXIPInterface:
             )
             connect_secure.assert_called_once_with()
 
-    async def test_start_secure_routing_manual(self) -> None:
+    async def test_start_secure_routing_manual(self, xknx: XKNX) -> None:
         """Test starting a secure routing connection from a knxkeys file."""
         backbone_key_str = "cf89fd0f18f4889783c7ef44ee1f5e14"
         backbone_key = bytes.fromhex(backbone_key_str)
@@ -614,7 +609,7 @@ class TestKNXIPInterface:
             secure_config=SecureConfig(backbone_key=backbone_key_str, latency_ms=2000),
         )
         with patch("xknx.io.routing.SecureRouting.connect") as connect_secure:
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             assert isinstance(interface._interface, SecureRouting)
             assert interface._interface.backbone_key == backbone_key
@@ -629,7 +624,7 @@ class TestKNXIPInterface:
             )
             connect_secure.assert_called_once_with()
 
-    async def test_start_secure_routing_explicit_keyring(self) -> None:
+    async def test_start_secure_routing_explicit_keyring(self, xknx: XKNX) -> None:
         """Test starting a secure routing connection with a pre-loaded keyring."""
         backbone_key = bytes.fromhex("cf89fd0f18f4889783c7ef44ee1f5e14")
         explicit_keyring = await load_keyring(
@@ -640,7 +635,7 @@ class TestKNXIPInterface:
             secure_config=SecureConfig(keyring=explicit_keyring),
         )
         with patch("xknx.io.routing.SecureRouting.connect") as connect_secure:
-            interface = knx_interface_factory(self.xknx, connection_config)
+            interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             assert isinstance(interface._interface, SecureRouting)
             assert interface._interface.backbone_key == backbone_key

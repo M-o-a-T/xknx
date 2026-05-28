@@ -7,6 +7,7 @@ Routing uses UDP Multicast to send and receive KNXnet/IP messages.
 from __future__ import annotations
 
 import anyio
+from anyio.abc import TaskStatus
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 import logging
@@ -199,7 +200,9 @@ class Routing(Interface):
             multicast=True,
         )
 
-    async def _listener_task(self) -> None:
+    async def _listener_task(
+        self, *, task_status: TaskStatus[None] = anyio.TASK_STATUS_IGNORED
+    ) -> None:
         """Listen for routing frames and dispatch them."""
         async with self.transport.filter(
             [
@@ -208,6 +211,7 @@ class Routing(Interface):
                 KNXIPServiceType.ROUTING_LOST_MESSAGE,
             ]
         ) as stream:
+            task_status.started()
             async for knxipframe, source in stream:
                 self._handle_frame(knxipframe, source)
 
@@ -237,7 +241,7 @@ class Routing(Interface):
             # close udp transport to prevent open file descriptors
             await self.transport.aclose()
             raise CommunicationError("Routing could not be started") from ex
-        self.xknx.tg.start_soon(self._listener_task)
+        await self.xknx.tg.start(self._listener_task)
         self.xknx.connection_manager.connection_state_changed(
             XknxConnectionState.CONNECTED, self.connection_type
         )

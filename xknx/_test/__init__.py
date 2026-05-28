@@ -14,7 +14,6 @@ asyncio event loop.
 
 from __future__ import annotations
 
-from ._adhoc import AdHocCancelScope, AdHocTaskGroup
 from ._xknx import XKNX
 
-__all__ = ["AdHocCancelScope", "AdHocTaskGroup", "XKNX"]
+__all__ = ["XKNX"]

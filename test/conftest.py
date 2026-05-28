@@ -17,20 +17,7 @@ import anyio
 import anyio.abc
 import pytest
 
-from xknx import XKNX
-
-
-@pytest.fixture
-def anyio_backend() -> str:
-    """Run async tests on asyncio.
-
-    xknx still has hard dependencies on the running event loop being asyncio
-    (e.g. asyncio.ensure_future calls in _adhoc.py, asyncio socket APIs).
-
-    The EventLoopClockAdvancer class has full Trio support, but the
-    application code is not yet fully Trio-compatible.
-    """
-    return "asyncio"
+from xknx._test import XKNX
 
 
 class EventLoopClockAdvancer:
@@ -133,7 +120,15 @@ async def time_travel(_trio_mock_clock: object) -> EventLoopClockAdvancer:
 
 
 @pytest.fixture
-def xknx_no_interface() -> XKNX:
+async def xknx() -> XKNX:
+    """Return XKNX test instance."""
+
+    async with XKNX() as xknx:
+        yield xknx
+
+
+@pytest.fixture
+async def xknx_no_interface() -> XKNX:
     """Return XKNX instance without KNX/IP interface."""
 
     def knx_ip_interface_mock() -> Mock:
@@ -145,7 +140,8 @@ def xknx_no_interface() -> XKNX:
         return mock
 
     with patch("xknx.xknx.knx_interface_factory", return_value=knx_ip_interface_mock()):
-        return XKNX()
+        async with XKNX() as xknx:
+            yield xknx
 
 
 # py3.10 doesn't properly support patch() with wraps and autospec https://github.com/python/cpython/pull/117124
@@ -317,3 +313,67 @@ def knxd_server(
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait(timeout=2)
+
+
+class _Ungroup:
+    """
+    A sync+async context manager that unwraps single-element
+    exception groups.
+    """
+
+    def __call__(self) -> Self:
+        "Singleton. Returns itself."
+        return self
+
+    @staticmethod
+    def one(e: BaseException) -> BaseException:
+        "convert the exceptiongroup @e to a single exception"
+        if not isinstance(e, BaseExceptionGroup):
+            return e
+
+        try:
+            Cancel = get_cancelled_exc_class()
+        except Exception:  # noqa:S110  # no need to be more selective
+            pass
+        else:
+            c, e_split = e.split(Cancel)
+            if e_split is not None:
+                e = e_split
+            elif c is not None:
+                e = c
+
+        while isinstance(e, BaseExceptionGroup):
+            if len(e.exceptions) != 1:
+                break
+            e = e.exceptions[0]
+        return e
+
+    def __enter__(self) -> Self:
+        return self
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        c: type[BaseException] | None,
+        e: BaseException | None,
+        t: object,
+    ) -> None:
+        if e is None:
+            return
+        if "MOAT_TB" in os.environ:
+            return
+        e = self.one(e)
+        raise e from None
+
+    async def __aexit__(
+        self,
+        c: type[BaseException] | None,
+        e: BaseException | None,
+        t: object,
+    ) -> None:
+        return self.__exit__(c, e, t)
+
+
+ungroup: _Ungroup = _Ungroup()

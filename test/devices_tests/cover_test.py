@@ -17,9 +17,8 @@ class TestCover:
     #
     # SUPPORTS STOP/POSITION/ANGLE
     #
-    def test_supports_stop_true(self) -> None:
+    def test_supports_stop_true(self, xknx:XKNX) -> None:
         """Test support_position_true."""
-        xknx = XKNX()
         cover_short_stop = Cover(
             xknx,
             "Children.Venetian",
@@ -36,9 +35,8 @@ class TestCover:
         )
         assert cover_manual_stop.supports_stop
 
-    async def test_supports_stop_false(self) -> None:
+    async def test_supports_stop_false(self, xknx:XKNX) -> None:
         """Test support_position_true."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "Children.Venetian",
@@ -54,9 +52,8 @@ class TestCover:
                 "Stop not supported for device %s", "Children.Venetian"
             )
 
-    def test_supports_position_true(self) -> None:
+    def test_supports_position_true(self, xknx:XKNX) -> None:
         """Test support_position_true."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "Children.Venetian",
@@ -66,9 +63,8 @@ class TestCover:
         )
         assert cover.supports_position
 
-    def test_supports_position_false(self) -> None:
+    def test_supports_position_false(self,xknx:XKNX) -> None:
         """Test support_position_true."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "Children.Venetian",
@@ -77,9 +73,8 @@ class TestCover:
         )
         assert not cover.supports_position
 
-    def test_supports_angle_true(self) -> None:
+    def test_supports_angle_true(self,xknx:XKNX) -> None:
         """Test support_position_true."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "Children.Venetian",
@@ -89,9 +84,8 @@ class TestCover:
         )
         assert cover.supports_angle
 
-    def test_support_angle_false(self) -> None:
+    def test_support_angle_false(self, xknx:XKNX) -> None:
         """Test support_position_true."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "Children.Venetian",
@@ -103,9 +97,8 @@ class TestCover:
     #
     # SUPPORTS LOCKED
     #
-    def test_support_locked(self) -> None:
+    def test_support_locked(self, xknx:XKNX) -> None:
         """Test support_position_true."""
-        xknx = XKNX()
         cover_locked = Cover(
             xknx,
             "Children.Venetian",
@@ -123,9 +116,8 @@ class TestCover:
     #
     # SYNC
     #
-    async def test_sync(self) -> None:
+    async def test_sync(self, xknx:XKNX) -> None:
         """Test sync function / sending group reads to KNX bus."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverSync",
@@ -140,9 +132,8 @@ class TestCover:
             destination_address=GroupAddress("1/2/3"), payload=GroupValueRead()
         )
 
-    async def test_sync_state(self) -> None:
+    async def test_sync_state(self, xknx:XKNX) -> None:
         """Test sync function with explicit state address."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverSyncState",
@@ -158,9 +149,8 @@ class TestCover:
             destination_address=GroupAddress("1/2/4"), payload=GroupValueRead()
         )
 
-    async def test_sync_angle(self) -> None:
+    async def test_sync_angle(self,xknx:XKNX) -> None:
         """Test sync function for cover with angle."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverSyncAngle",
@@ -180,9 +170,8 @@ class TestCover:
             destination_address=GroupAddress("1/2/4"), payload=GroupValueRead()
         )
 
-    async def test_sync_angle_state(self) -> None:
+    async def test_sync_angle_state(self,xknx:XKNX) -> None:
         """Test sync function with angle/explicit state."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverSyncAngleState",
@@ -201,9 +190,8 @@ class TestCover:
     #
     # TEST SET UP
     #
-    async def test_set_up(self) -> None:
+    async def test_set_up(self,xknx:XKNX) -> None:
         """Test moving cover to 'up' position."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverSetUp",
@@ -224,9 +212,8 @@ class TestCover:
     #
     # TEST SET DOWN
     #
-    async def test_set_short_down(self) -> None:
+    async def test_set_short_down(self,xknx:XKNX) -> None:
         """Test moving cover to 'down' position."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverShortDown",
@@ -246,9 +233,8 @@ class TestCover:
     #
     # TEST SET DOWN INVERTED
     #
-    async def test_set_down_inverted(self) -> None:
+    async def test_set_down_inverted(self,xknx:XKNX) -> None:
         """Test moving cover to 'down' position."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverSetDownInverted",
@@ -269,9 +255,8 @@ class TestCover:
     #
     # TEST SET SHORT UP
     #
-    async def test_set_short_up(self) -> None:
+    async def test_set_short_up(self,xknx:XKNX) -> None:
         """Test moving cover 'short up'."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverSetShortUp",
@@ -292,9 +277,8 @@ class TestCover:
     #
     # TEST SET UP INVERTED
     #
-    async def test_set_up_inverted(self) -> None:
+    async def test_set_up_inverted(self,xknx:XKNX) -> None:
         """Test moving cover 'short up'."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverSetUpInverted",
@@ -316,9 +300,8 @@ class TestCover:
     #
     # TEST SET SHORT DOWN
     #
-    async def test_set_down(self) -> None:
+    async def test_set_down(self,xknx:XKNX) -> None:
         """Test moving cover 'short down'."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverSetDown",
@@ -339,9 +322,8 @@ class TestCover:
     #
     # TEST STOP
     #
-    async def test_stop(self) -> None:
+    async def test_stop(self,xknx:XKNX) -> None:
         """Test stopping cover."""
-        xknx = XKNX()
         cover_short_stop = Cover(
             xknx,
             "TestCoverStop",
@@ -403,9 +385,8 @@ class TestCover:
             payload=GroupValueWrite(DPTBinary(1)),
         )
 
-    async def test_stop_angle(self) -> None:
+    async def test_stop_angle(self,xknx:XKNX) -> None:
         """Test stopping cover during angle move / tilting."""
-        xknx = XKNX()
         cover_short_stop = Cover(
             xknx,
             "TestCoverStopAngle",
@@ -461,9 +442,8 @@ class TestCover:
     #
     # TEST POSITION
     #
-    async def test_position(self) -> None:
+    async def test_position(self,xknx:XKNX) -> None:
         """Test moving cover to absolute position."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverPosition",
@@ -481,9 +461,8 @@ class TestCover:
         )
         await cover.stop()  # clean up tasks
 
-    async def test_position_without_binary(self) -> None:
+    async def test_position_without_binary(self,xknx:XKNX) -> None:
         """Test moving cover - with no binary positioning supported."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverPositionWithoutBinary",
@@ -511,9 +490,8 @@ class TestCover:
             payload=GroupValueWrite(DPTArray(0x00)),
         )
 
-    async def test_position_without_position_address_up(self) -> None:
+    async def test_position_without_position_address_up(self,xknx:XKNX) -> None:
         """Test moving cover to absolute position - with no absolute positioning supported."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverPWPAD",
@@ -539,9 +517,8 @@ class TestCover:
 
         await cover.stop()  # clean up tasks
 
-    async def test_position_without_position_address_down(self) -> None:
+    async def test_position_without_position_address_down(self,xknx:XKNX) -> None:
         """Test moving cover down - with no absolute positioning supported."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverPWPAD",
@@ -565,9 +542,8 @@ class TestCover:
 
         await cover.stop()  # clean up tasks
 
-    async def test_position_without_position_address_uninitialized_up(self) -> None:
+    async def test_position_without_position_address_uninitialized_up(self,xknx:XKNX) -> None:
         """Test moving uninitialized cover to absolute position - with no absolute positioning supported."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverPWPAUU",
@@ -592,9 +568,8 @@ class TestCover:
         )
         await cover.stop()  # clean up tasks
 
-    async def test_position_without_position_address_uninitialized_down(self) -> None:
+    async def test_position_without_position_address_uninitialized_down(self,xknx:XKNX) -> None:
         """Test moving uninitialized cover to absolute position - with no absolute positioning supported."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverPWPAUD",
@@ -619,9 +594,8 @@ class TestCover:
         )
         await cover.stop()  # clean up tasks
 
-    async def test_angle(self) -> None:
+    async def test_angle(self, xknx) -> None:
         """Test changing angle."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "Children.Venetian",
@@ -640,9 +614,8 @@ class TestCover:
             payload=GroupValueWrite(DPTArray(0x80)),
         )
 
-    async def test_angle_not_supported(self) -> None:
+    async def test_angle_not_supported(self, xknx) -> None:
         """Test changing angle on cover which does not support angle."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "Children.Venetian",
@@ -659,9 +632,8 @@ class TestCover:
     #
     # TEST PROCESS
     #
-    async def test_process_position(self) -> None:
+    async def test_process_position(self, xknx) -> None:
         """Test process / reading telegrams from telegram queue. Test if position is processed correctly."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverProcessPosition",
@@ -704,9 +676,8 @@ class TestCover:
 
         await cover.stop()  # clean up tasks
 
-    async def test_process_angle(self) -> None:
+    async def test_process_angle(self, xknx) -> None:
         """Test process / reading telegrams from telegram queue. Test if position is processed correctly."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverProcessAngle",
@@ -721,9 +692,8 @@ class TestCover:
         cover.process(telegram)
         assert cover.current_angle() == 16
 
-    async def test_process_locked(self) -> None:
+    async def test_process_locked(self, xknx) -> None:
         """Test process / reading telegrams from telegram queue. Test if position is processed correctly."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverProcessLocked",
@@ -736,9 +706,8 @@ class TestCover:
         cover.process(telegram)
         assert cover.is_locked() is True
 
-    async def test_process_up(self) -> None:
+    async def test_process_up(self, xknx) -> None:
         """Test process / reading telegrams from telegram queue. Test if up/down is processed correctly."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverProcessUp",
@@ -755,9 +724,8 @@ class TestCover:
 
         await cover.stop()  # clean up tasks
 
-    async def test_process_down(self) -> None:
+    async def test_process_down(self, xknx) -> None:
         """Test process / reading telegrams from telegram queue. Test if up/down is processed correctly."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverProcessDown",
@@ -774,9 +742,8 @@ class TestCover:
 
         await cover.stop()  # clean up tasks
 
-    async def test_process_stop(self) -> None:
+    async def test_process_stop(self, xknx) -> None:
         """Test process / reading telegrams from telegram queue. Test if stop is processed correctly."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverProcessStop",
@@ -792,9 +759,8 @@ class TestCover:
         cover.process(telegram)
         assert not cover.is_traveling()
 
-    async def test_process_short_stop(self) -> None:
+    async def test_process_short_stop(self, xknx) -> None:
         """Test process / reading telegrams from telegram queue. Test if stop is processed correctly."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverProcessShortStop",
@@ -810,10 +776,9 @@ class TestCover:
         cover.process(telegram)
         assert not cover.is_traveling()
 
-    async def test_process_callback(self) -> None:
+    async def test_process_callback(self, xknx) -> None:
         """Test process / reading telegrams from telegram queue. Test if callback is executed."""
 
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverProcessCallback",
@@ -862,9 +827,8 @@ class TestCover:
     #
     # IS TRAVELING / IS UP / IS DOWN
     #
-    async def test_is_traveling(self) -> None:
+    async def test_is_traveling(self, xknx) -> None:
         """Test moving cover to absolute position."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverIsTraveling",
@@ -934,9 +898,8 @@ class TestCover:
     #
     # TEST TASKS
     #
-    async def test_auto_stop(self, time_travel: EventLoopClockAdvancer) -> None:
+    async def test_auto_stop(self, time_travel: EventLoopClockAdvancer, xknx:XKNX) -> None:
         """Test auto stop functionality."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverAutoStop",
@@ -972,9 +935,8 @@ class TestCover:
                 payload=GroupValueWrite(DPTBinary(True)),
             )
 
-    async def test_periodic_update(self, time_travel: EventLoopClockAdvancer) -> None:
+    async def test_periodic_update(self, time_travel: EventLoopClockAdvancer, xknx:XKNX) -> None:
         """Test periodic update functionality."""
-        xknx = XKNX()
         callback_mock = Mock()
         cover = Cover(
             xknx,
@@ -1065,9 +1027,8 @@ class TestCover:
     #
     # HAS GROUP ADDRESS
     #
-    def test_has_group_address(self) -> None:
+    def test_has_group_address(self, xknx:XKNX) -> None:
         """Test sensor has group address."""
-        xknx = XKNX()
         cover = Cover(
             xknx,
             "TestCoverHasGroupAddress",

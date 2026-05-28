@@ -7,6 +7,7 @@ import sys
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
 from typing import TYPE_CHECKING
+from contextlib import asynccontextmanager
 
 import anyio
 
@@ -42,7 +43,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger("xknx.log")
 
 
-class XKNX:
+class XKNX(anyio.AsyncContextManagerMixin):
     """Class for reading and writing KNX/IP packets.
 
     Use as an asynchronous context manager::
@@ -127,40 +128,23 @@ class XKNX:
                 connection_state_changed_cb
             )
 
-    async def __aenter__(self) -> Self:
-        """Enter the asynchronous context, start XKNX and return ``self``."""
-        await self.start()
-        return self
-
-    async def start(self) -> None:
-        """Start XKNX outside of an ``async with`` block.
-
-        Tests and simple scripts may prefer this two-step API over the
-        ``async with`` form. Call :meth:`stop` to tear everything down.
-        """
-        self.tg = anyio.create_task_group()
-        await self.tg.__aenter__()
-        try:
-            await self._start()
-        except BaseException:
-            exc_info = sys.exc_info()
+    @asynccontextmanager
+    async def __asynccontextmanager__(self) -> AsyncGenerator[Self]:
+        """Run XKNX from context manager."""
+        async with anyio.create_task_group() as self.tg:
             try:
-                await self.tg.__aexit__(*exc_info)
-            except BaseExceptionGroup as group:  # noqa: F821
-                # Re-raise the originating exception directly rather than as
-                # a group so callers can ``except CommunicationError:`` etc.
-                _, primary, _ = exc_info
-                if primary is not None and self._group_contains(group, primary):
-                    raise primary from None
-                raise
-            finally:
-                # Drop the attribute again so the instance is back in its
-                # "not running" state.
+                await self._start()
                 try:
-                    del self.tg
-                except AttributeError:
-                    pass
-            raise
+                    yield self
+                except Exception as exc:
+                    import traceback
+                    traceback.print_exception(exc)
+                    raise
+                self.tg.cancel_scope.cancel()
+            finally:
+                with anyio.move_on_after(2, shield=True):
+                    await self._stop()
+                self.tg = None
 
     @staticmethod
     def _group_contains(
@@ -174,42 +158,6 @@ class XKNX:
             ):
                 return True
         return False
-
-    async def __aexit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: object,
-    ) -> bool | None:
-        """Exit the asynchronous context. Stop XKNX."""
-        return await self._aexit_or_stop(exc_type, exc, tb)
-
-    async def stop(self) -> None:
-        """Stop XKNX outside of an ``async with`` block."""
-        await self._aexit_or_stop(None, None, None)
-
-    async def _aexit_or_stop(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: object,
-    ) -> bool | None:
-        tg = getattr(self, "tg", None)
-        if tg is None:
-            # ``stop()`` was called before a successful ``start()``.
-            return None
-        try:
-            with anyio.CancelScope(shield=True), anyio.move_on_after(2):
-                await self._stop()
-        finally:
-            tg.cancel_scope.cancel()
-            try:
-                return await tg.__aexit__(exc_type, exc, tb)
-            finally:
-                try:
-                    del self.tg
-                except AttributeError:
-                    pass
 
     async def _start(self) -> None:
         """Start XKNX module. Connect to KNX/IP devices and start state updater."""
@@ -229,6 +177,10 @@ class XKNX:
         """Wait until all telegrams were processed."""
         await self.telegrams.join()
 
+    async def stop(self) -> None:
+        """Stop XKNX module."""
+        self.tg.cancel_scope.cancel()
+
     async def _stop(self) -> None:
         """Stop XKNX module."""
         self.devices.async_remove_device_tasks()
@@ -238,6 +190,7 @@ class XKNX:
         await self.telegram_queue.stop()
         await self.knxip_interface.stop()
         self.started = anyio.Event()
+        self.tg.cancel_scope.cancel()
 
     @staticmethod
     def setup_logging(log_directory: str) -> None:

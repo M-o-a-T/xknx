@@ -17,10 +17,9 @@ class TestConnectionManager:
     #
     # TEST REGISTER/UNREGISTER
     #
-    async def test_register(self) -> None:
+    async def test_register(self, xknx: XKNX) -> None:
         """Test connection_state_changed after register."""
 
-        xknx = XKNX()
         connection_state_changed_cb = Mock()
         xknx.connection_manager.register_connection_state_changed_cb(
             connection_state_changed_cb
@@ -32,10 +31,9 @@ class TestConnectionManager:
             XknxConnectionState.CONNECTED
         )
 
-    async def test_unregister(self) -> None:
+    async def test_unregister(self, xknx: XKNX) -> None:
         """Test unregister after register."""
 
-        xknx = XKNX()
         connection_state_changed_cb = Mock()
         xknx.connection_manager.register_connection_state_changed_cb(
             connection_state_changed_cb
@@ -49,10 +47,9 @@ class TestConnectionManager:
     #
     # TEST PROCESS
     #
-    async def test_state_return(self) -> None:
+    async def test_state_return(self, xknx: XKNX) -> None:
         """Test should return if current state equals parameter."""
 
-        xknx = XKNX()
         connection_state_changed_cb = Mock()
         xknx.connection_manager.register_connection_state_changed_cb(
             connection_state_changed_cb
@@ -66,10 +63,9 @@ class TestConnectionManager:
     #
     # TEST CONNECTED
     #
-    async def test_connected_event(self) -> None:
+    async def test_connected_event(self, xknx: XKNX) -> None:
         """Test connected event callback."""
 
-        xknx = XKNX()
         connection_state_changed_cb = Mock()
         xknx.connection_manager.register_connection_state_changed_cb(
             connection_state_changed_cb
@@ -94,15 +90,12 @@ class TestConnectionManager:
             )
 
         with patch("xknx.io.KNXIPInterface._start", side_effect=set_connected):
-            await xknx.start()
-            with anyio.fail_after(1):
-                await xknx.connection_manager.connected.wait()
-            await xknx.stop()
+            async with xknx:
+                with anyio.fail_after(1):
+                    await xknx.connection_manager.connected.wait()
 
-    async def test_connection_information(self) -> None:
+    async def test_connection_information(self, xknx:XKNX) -> None:
         """Test connection information."""
-        xknx = XKNX()
-
         assert xknx.connection_manager.connected_since is None
         assert (
             xknx.connection_manager.connection_type is XknxConnectionType.NOT_CONNECTED

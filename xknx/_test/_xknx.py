@@ -9,6 +9,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
 import anyio
+import pytest
 
 from xknx.xknx import XKNX as _XKNX
 
@@ -18,10 +19,12 @@ if TYPE_CHECKING:
 __all__ = ["XKNX"]
 
 
+@pytest.mark.no_header
 class XKNX(_XKNX):
     """A :class:`xknx.XKNX` shim that doesn't call start/stop.
     """
     tg = None
+    __test__ = False
 
     @asynccontextmanager
     async def __asynccontextmanager__(self) -> AsyncGenerator[Self]:

@@ -73,20 +73,20 @@ class TestSecureGroup:
             latency_ms=1000,
         )
         secure_timer = secure_group.secure_timer
-        connect_task = asyncio.create_task(secure_group.connect())
-        await time_travel(0)
-        mock_super_connect.assert_called_once()
-        self.assert_timer_notify(
-            mock_super_send.call_args[0][0],
-            serial_number=XKNX_SERIAL_NUMBER,
-        )
-        mock_super_send.reset_mock()
-        # synchronize timed out
-        await time_travel(
-            secure_timer.max_delay_time_follower_update_notify
-            + 2 * secure_timer.latency_tolerance_ms / 1000
-        )
-        assert connect_task.done()
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(secure_group.connect)
+            await time_travel(0)
+            mock_super_connect.assert_called_once()
+            self.assert_timer_notify(
+                mock_super_send.call_args[0][0],
+                serial_number=XKNX_SERIAL_NUMBER,
+            )
+            mock_super_send.reset_mock()
+            # synchronize timed out
+            await time_travel(
+                secure_timer.max_delay_time_follower_update_notify
+                + 2 * secure_timer.latency_tolerance_ms / 1000
+            )
         # we are timekeeper so we send TimerNotify after time_keeper_periodic
         assert secure_timer.timekeeper
         assert not secure_timer.sched_update
@@ -138,33 +138,33 @@ class TestSecureGroup:
             latency_ms=1000,
         )
         secure_timer = secure_group.secure_timer
-        connect_task = asyncio.create_task(secure_group.connect())
-        await time_travel(0)
-        mock_super_connect.assert_called_once()
-        _message_tag = self.assert_timer_notify(
-            mock_super_send.call_args[0][0],
-            serial_number=XKNX_SERIAL_NUMBER,
-        )
-        mock_super_send.reset_mock()
-        # incoming
-        timer_update = KNXIPFrame.init_from_body(
-            TimerNotify(
-                timer_value=ONE_HOUR_MS,
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(secure_group.connect)
+            await time_travel(0)
+            mock_super_connect.assert_called_once()
+            _message_tag = self.assert_timer_notify(
+                mock_super_send.call_args[0][0],
                 serial_number=XKNX_SERIAL_NUMBER,
-                message_tag=_message_tag,
             )
-        )
-        with patch("xknx.io.ip_secure.SecureSequenceTimer.verify_timer_notify_mac"):
-            # TimerNotify MAC is random so we don't verify it in tests
-            secure_group.handle_knxipframe(timer_update, HPAI(*self.mock_addr))
-        await time_travel(0)
-        _leeway_for_ci = 50  # ms
-        assert (
-            ONE_HOUR_MS
-            <= secure_timer.current_timer_value()
-            <= ONE_HOUR_MS + _leeway_for_ci
-        )
-        assert connect_task.done()
+            mock_super_send.reset_mock()
+            # incoming
+            timer_update = KNXIPFrame.init_from_body(
+                TimerNotify(
+                    timer_value=ONE_HOUR_MS,
+                    serial_number=XKNX_SERIAL_NUMBER,
+                    message_tag=_message_tag,
+                )
+            )
+            with patch("xknx.io.ip_secure.SecureSequenceTimer.verify_timer_notify_mac"):
+                # TimerNotify MAC is random so we don't verify it in tests
+                secure_group.handle_knxipframe(timer_update, HPAI(*self.mock_addr))
+            await time_travel(0)
+            _leeway_for_ci = 50  # ms
+            assert (
+                ONE_HOUR_MS
+                <= secure_timer.current_timer_value()
+                <= ONE_HOUR_MS + _leeway_for_ci
+            )
         # nothing sent until time_follower_periodic
         assert not secure_timer.timekeeper
         await time_travel(secure_timer.min_delay_time_follower_periodic_notify - 0.01)

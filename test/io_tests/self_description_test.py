@@ -7,7 +7,6 @@ transports and feed responses in via ``KNXIPTransport._dispatch_frame``
 
 from __future__ import annotations
 
-import asyncio
 from unittest.mock import AsyncMock, Mock, patch
 
 import anyio
@@ -79,13 +78,13 @@ class TestSelfDescription:
         description_query = DescriptionQuery(
             transport=transport_mocked, local_hpai=HPAI(*local_addr)
         )
-        task = asyncio.create_task(description_query.start())
-        await anyio.sleep(0)
-        mock_transport_send.assert_called_once_with(description_request)
-        self._inject_response(
-            transport_mocked, self.description_response_raw, remote_addr
-        )
-        await task
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(description_query.start)
+            await anyio.sleep(0)
+            mock_transport_send.assert_called_once_with(description_request)
+            self._inject_response(
+                transport_mocked, self.description_response_raw, remote_addr
+            )
 
         assert description_query.gateway_descriptor is not None
         assert description_query.gateway_descriptor.name == "KNX IP Router 752 secure"
@@ -121,22 +120,25 @@ class TestSelfDescription:
                 new_callable=AsyncMock,
             ) as transport_aclose_mock,
         ):
-            task = asyncio.create_task(
-                request_description(xknx, remote_addr[0])
-            )
-            await anyio.sleep(0)
-            transport_connect_mock.assert_called_once_with()
-            assert transport_send_mock.call_count == 1
-            assert isinstance(
-                transport_send_mock.call_args[0][0].body, DescriptionRequest
-            )
-            assert captured_transports
-            self._inject_response(
-                captured_transports[-1],
-                self.description_response_v1_raw,
-                remote_addr,
-            )
-            gateway = await task
+            async with anyio.create_task_group() as tg:
+                gateway = None
+                async def _get_gateway():
+                    nonlocal gateway
+                    gateway = await request_description(xknx, remote_addr[0])
+
+                tg.start_soon(_get_gateway)
+                await anyio.sleep(0)
+                transport_connect_mock.assert_called_once_with()
+                assert transport_send_mock.call_count == 1
+                assert isinstance(
+                    transport_send_mock.call_args[0][0].body, DescriptionRequest
+                )
+                assert captured_transports
+                self._inject_response(
+                    captured_transports[-1],
+                    self.description_response_v1_raw,
+                    remote_addr,
+                )
             transport_aclose_mock.assert_called_once()
             assert transport_send_mock.call_count == 1
 
@@ -176,37 +178,39 @@ class TestSelfDescription:
                 new_callable=AsyncMock,
             ) as transport_aclose_mock,
         ):
-            task = asyncio.create_task(
-                request_description(xknx, remote_addr[0])
-            )
-            await anyio.sleep(0)
-            transport_connect_mock.assert_called_once_with()
-            assert transport_send_mock.call_count == 1
-            assert isinstance(
-                transport_send_mock.call_args[0][0].body, DescriptionRequest
-            )
+            async with anyio.create_task_group() as tg:
+                gateway = None
+                async def _get_gateway():
+                    nonlocal gateway
+                    gateway = await request_description(xknx, remote_addr[0])
 
-            assert captured_transports
-            self._inject_response(
-                captured_transports[-1],
-                self.description_response_raw,
-                remote_addr,
-            )
+                tg.start_soon(_get_gateway)
+                await anyio.sleep(0)
+                transport_connect_mock.assert_called_once_with()
+                assert transport_send_mock.call_count == 1
+                assert isinstance(
+                    transport_send_mock.call_args[0][0].body, DescriptionRequest
+                )
 
-            await anyio.sleep(0)
-            assert transport_send_mock.call_count == 2
-            assert isinstance(
-                transport_send_mock.call_args[0][0].body, SearchRequestExtended
-            )
+                assert captured_transports
+                self._inject_response(
+                    captured_transports[-1],
+                    self.description_response_raw,
+                    remote_addr,
+                )
 
-            # second query reuses the same transport
-            self._inject_response(
-                captured_transports[-1],
-                self.search_response_extended_raw,
-                remote_addr,
-            )
+                await anyio.sleep(0)
+                assert transport_send_mock.call_count == 2
+                assert isinstance(
+                    transport_send_mock.call_args[0][0].body, SearchRequestExtended
+                )
 
-            gateway = await task
+                # second query reuses the same transport
+                self._inject_response(
+                    captured_transports[-1],
+                    self.search_response_extended_raw,
+                    remote_addr,
+                )
             transport_aclose_mock.assert_called_once()
             assert transport_send_mock.call_count == 2
 

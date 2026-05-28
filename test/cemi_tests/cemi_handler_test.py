@@ -1,6 +1,5 @@
 """Test for CEMIHandler."""
 
-import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import anyio
@@ -12,7 +11,7 @@ from xknx.dpt import DPTArray
 from xknx.exceptions import ConfirmationError
 from xknx.telegram import GroupAddress, IndividualAddress, Telegram, apci, tpci
 
-from ..conftest import EventLoopClockAdvancer
+from ..conftest import EventLoopClockAdvancer, spawn
 
 
 async def test_wait_for_l2_confirmation(time_travel: EventLoopClockAdvancer) -> None:
@@ -34,31 +33,32 @@ async def test_wait_for_l2_confirmation(time_travel: EventLoopClockAdvancer) -> 
             test_telegram,
         ),
     )
-    task = asyncio.create_task(xknx.cemi_handler.send_telegram(test_telegram))
-    await time_travel(0)
-    xknx.knxip_interface.send_cemi.assert_called_once_with(test_cemi)
-    assert xknx.connection_manager.cemi_count_outgoing == 0
+    async with anyio.create_task_group() as tg:
+        task = spawn(tg, xknx.cemi_handler.send_telegram(test_telegram))
+        await time_travel(0)
+        xknx.knxip_interface.send_cemi.assert_called_once_with(test_cemi)
+        assert xknx.connection_manager.cemi_count_outgoing == 0
 
-    assert not task.done()
-    xknx.cemi_handler.handle_cemi_frame(test_cemi_confirmation)
-    await time_travel(0)
-    assert task.done()
-    await task
+        assert not task.done
+        xknx.cemi_handler.handle_cemi_frame(test_cemi_confirmation)
+        await time_travel(0)
+        assert task.done
+    assert task.error is None
     assert xknx.connection_manager.cemi_count_outgoing == 1
     assert xknx.connection_manager.cemi_count_outgoing_error == 0
     assert test_telegram.data_secure is False
 
     # no L_DATA.con received -> raise ConfirmationError
     xknx.knxip_interface.send_cemi.reset_mock()
-    task = asyncio.create_task(xknx.cemi_handler.send_telegram(test_telegram))
-    await time_travel(0)
-    xknx.knxip_interface.send_cemi.assert_called_once_with(test_cemi)
-    with pytest.raises(ConfirmationError):
+    async with anyio.create_task_group() as tg:
+        task = spawn(tg, xknx.cemi_handler.send_telegram(test_telegram))
+        await time_travel(0)
+        xknx.knxip_interface.send_cemi.assert_called_once_with(test_cemi)
         await time_travel(3)
-        assert task.done()
-        await task
-        assert xknx.connection_manager.cemi_count_outgoing == 1
-        assert xknx.connection_manager.cemi_count_outgoing_error == 1
+        assert task.done
+    assert isinstance(task.error, ConfirmationError)
+    assert xknx.connection_manager.cemi_count_outgoing == 1
+    assert xknx.connection_manager.cemi_count_outgoing_error == 1
 
 
 @patch("xknx.management.management.Management.process")

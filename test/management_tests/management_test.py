@@ -1,6 +1,5 @@
 """Test management handling."""
 
-import asyncio
 from unittest.mock import AsyncMock, call, patch
 
 import anyio
@@ -23,7 +22,7 @@ from xknx.telegram import (
     tpci,
 )
 
-from ..conftest import EventLoopClockAdvancer
+from ..conftest import EventLoopClockAdvancer, spawn
 
 
 async def test_connect() -> None:
@@ -88,26 +87,27 @@ async def test_ack_timeout(time_travel: EventLoopClockAdvancer) -> None:
         tpci=tpci.TDataConnected(0),
         payload=apci.DeviceDescriptorRead(descriptor=0),
     )
-    task = asyncio.create_task(
-        conn.request(
-            payload=apci.DeviceDescriptorRead(descriptor=0),
-            expected=apci.DeviceDescriptorResponse,
+    async with anyio.create_task_group() as tg:
+        task = spawn(
+            tg,
+            conn.request(
+                payload=apci.DeviceDescriptorRead(descriptor=0),
+                expected=apci.DeviceDescriptorResponse,
+            ),
         )
-    )
-    await anyio.sleep(0)
-    assert xknx.cemi_handler.send_telegram.call_args_list == [
-        call(device_desc_read),
-    ]
-    await time_travel(MANAGAMENT_ACK_TIMEOUT)
-    # telegram repeated
-    assert xknx.cemi_handler.send_telegram.call_args_list == [
-        call(device_desc_read),
-        call(device_desc_read),
-    ]
-    await time_travel(MANAGAMENT_ACK_TIMEOUT)
-    with pytest.raises(ManagementConnectionTimeout):
+        await anyio.sleep(0)
+        assert xknx.cemi_handler.send_telegram.call_args_list == [
+            call(device_desc_read),
+        ]
+        await time_travel(MANAGAMENT_ACK_TIMEOUT)
+        # telegram repeated
+        assert xknx.cemi_handler.send_telegram.call_args_list == [
+            call(device_desc_read),
+            call(device_desc_read),
+        ]
+        await time_travel(MANAGAMENT_ACK_TIMEOUT)
         # still no ACK -> timeout
-        await task
+    assert isinstance(task.error, ManagementConnectionTimeout)
 
     await conn.disconnect()
 
@@ -266,49 +266,50 @@ async def test_p2p_rate_limit(
     conn = await xknx.management.connect(ia, rate_limit)
 
     # create task and request data
-    task = asyncio.create_task(
-        conn.request(
-            payload=apci.DeviceDescriptorRead(descriptor=0),
-            expected=apci.DeviceDescriptorResponse,
+    async with anyio.create_task_group() as tg:
+        task = spawn(
+            tg,
+            conn.request(
+                payload=apci.DeviceDescriptorRead(descriptor=0),
+                expected=apci.DeviceDescriptorResponse,
+            ),
         )
-    )
-
-    await anyio.sleep(0)
-    send_responses(0)
-
-    await task
+        await anyio.sleep(0)
+        send_responses(0)
+    assert task.error is None
 
     xknx.cemi_handler.reset_mock()
 
     # create second task
-    task = asyncio.create_task(
-        conn.request(
-            payload=apci.DeviceDescriptorRead(descriptor=0),
-            expected=apci.DeviceDescriptorResponse,
-        )
-    )
-    await anyio.sleep(0)
-
-    if rate_limit:
-        await time_travel(0.5 / rate_limit)
-
-        # the request is still queued
-        assert not xknx.cemi_handler.send_telegram.call_args_list
-
-        await time_travel(0.5 / rate_limit)
-
-        # the requests should be sent now, the behaviour should match no rate limit
-
-    assert xknx.cemi_handler.send_telegram.call_args_list == [
-        call(
-            Telegram(
-                destination_address=ia,
-                tpci=tpci.TDataConnected(1),
+    async with anyio.create_task_group() as tg:
+        task = spawn(
+            tg,
+            conn.request(
                 payload=apci.DeviceDescriptorRead(descriptor=0),
-            )
-        ),
-    ]
+                expected=apci.DeviceDescriptorResponse,
+            ),
+        )
+        await anyio.sleep(0)
 
-    send_responses(1)
+        if rate_limit:
+            await time_travel(0.5 / rate_limit)
 
-    await task
+            # the request is still queued
+            assert not xknx.cemi_handler.send_telegram.call_args_list
+
+            await time_travel(0.5 / rate_limit)
+
+            # the requests should be sent now, the behaviour should match no rate limit
+
+        assert xknx.cemi_handler.send_telegram.call_args_list == [
+            call(
+                Telegram(
+                    destination_address=ia,
+                    tpci=tpci.TDataConnected(1),
+                    payload=apci.DeviceDescriptorRead(descriptor=0),
+                )
+            ),
+        ]
+
+        send_responses(1)
+    assert task.error is None

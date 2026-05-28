@@ -1,6 +1,5 @@
 """Unit test for telegram received callback."""
 
-import asyncio
 import anyio
 from unittest.mock import AsyncMock, MagicMock, Mock, call, patch
 
@@ -265,7 +264,7 @@ class TestTelegramQueue:
                 "Something went wrong when receiving the telegram."
             )
 
-        process_tg_in_mock.return_value = asyncio.ensure_future(process_exception())
+        process_tg_in_mock.return_value = process_exception()
 
         telegram = Telegram(
             destination_address=GroupAddress("1/2/3"),

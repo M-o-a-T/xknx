@@ -104,88 +104,88 @@ class TestSecureSession:
         time_travel: EventLoopClockAdvancer,
     ) -> None:
         """Test connection, handshake, keepalive and shutdown."""
-        connect_task = asyncio.create_task(self.session.connect())
-        await time_travel(0)
-        mock_super_connect.assert_called_once()
-        # outgoing
-        session_request_frame = KNXIPFrame.init_from_body(
-            SessionRequest(ecdh_client_public_key=self.mock_public_key)
-        )
-        mock_session_send.assert_called_once_with(  # unencrypted
-            self.session,  # account for self argument in wraps
-            session_request_frame,
-        )
-        mock_session_send.reset_mock()
-        mock_super_send.assert_called_once_with(  # unencrypted
-            session_request_frame,
-            None,  # None for addr in TCP transport
-        )
-        mock_super_send.reset_mock()
-        # incoming
-        session_response_frame = KNXIPFrame.init_from_body(
-            SessionResponse(
-                secure_session_id=1,
-                ecdh_server_public_key=self.mock_server_public_key,
-                message_authentication_code=bytes.fromhex(
-                    "a9 22 50 5a aa 43 61 63 57 0b d5 49 4c 2d f2 a3"
-                ),
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(self.session.connect)
+            await time_travel(0)
+            mock_super_connect.assert_called_once()
+            # outgoing
+            session_request_frame = KNXIPFrame.init_from_body(
+                SessionRequest(ecdh_client_public_key=self.mock_public_key)
             )
-        )
-        self.session.handle_knxipframe(session_response_frame, HPAI(*self.mock_addr))
-        await time_travel(0)
-        # outgoing
-        authenticate_frame = KNXIPFrame.init_from_body(
-            SessionAuthenticate(
-                user_id=self.mock_user_id,
-                message_authentication_code=bytes.fromhex(
-                    "1f 1d 59 ea 9f 12 a1 52 e5 d9 72 7f 08 46 2c de"
-                ),
+            mock_session_send.assert_called_once_with(  # unencrypted
+                self.session,  # account for self argument in wraps
+                session_request_frame,
             )
-        )
-        mock_session_send.assert_called_once_with(
-            self.session,  # account for self argument in wraps
-            authenticate_frame,
-        )
-        mock_session_send.reset_mock()
-        encrypted_authenticate_frame = KNXIPFrame.init_from_body(
-            SecureWrapper(
-                secure_session_id=self.mock_session_id,
-                sequence_information=bytes.fromhex("00 00 00 00 00 00"),
-                serial_number=self.mock_serial_number,
-                message_tag=self.mock_message_tag,
-                encrypted_data=bytes.fromhex(
-                    "79 15 a4 f3 6e 6e 42 08"
-                    "d2 8b 4a 20 7d 8f 35 c0"
-                    "d1 38 c2 6a 7b 5e 71 69"
-                ),
-                message_authentication_code=bytes.fromhex(
-                    "52 db a8 e7 e4 bd 80 bd 7d 86 8a 3a e7 87 49 de"
-                ),
+            mock_session_send.reset_mock()
+            mock_super_send.assert_called_once_with(  # unencrypted
+                session_request_frame,
+                None,  # None for addr in TCP transport
             )
-        )
-        mock_super_send.assert_called_once_with(
-            encrypted_authenticate_frame,
-            None,  # None for addr in TCP transport
-        )
-        mock_super_send.reset_mock()
-        # incoming
-        encrypted_session_status_frame = KNXIPFrame.init_from_body(
-            SecureWrapper(
-                secure_session_id=self.mock_session_id,
-                sequence_information=bytes.fromhex("00 00 00 00 00 00"),
-                serial_number=bytes.fromhex("00 fa aa aa aa aa"),
-                message_tag=self.mock_message_tag,
-                encrypted_data=bytes.fromhex("26 15 6d b5 c7 49 88 8f"),
-                message_authentication_code=bytes.fromhex(
-                    "a3 73 c3 e0 b4 bd e4 49 7c 39 5e 4b 1c 2f 46 a1"
-                ),
+            mock_super_send.reset_mock()
+            # incoming
+            session_response_frame = KNXIPFrame.init_from_body(
+                SessionResponse(
+                    secure_session_id=1,
+                    ecdh_server_public_key=self.mock_server_public_key,
+                    message_authentication_code=bytes.fromhex(
+                        "a9 22 50 5a aa 43 61 63 57 0b d5 49 4c 2d f2 a3"
+                    ),
+                )
             )
-        )
-        self.session.handle_knxipframe(
-            encrypted_session_status_frame, HPAI(*self.mock_addr)
-        )
+            self.session.handle_knxipframe(session_response_frame, HPAI(*self.mock_addr))
+            await time_travel(0)
+            # outgoing
+            authenticate_frame = KNXIPFrame.init_from_body(
+                SessionAuthenticate(
+                    user_id=self.mock_user_id,
+                    message_authentication_code=bytes.fromhex(
+                        "1f 1d 59 ea 9f 12 a1 52 e5 d9 72 7f 08 46 2c de"
+                    ),
+                )
+            )
+            mock_session_send.assert_called_once_with(
+                self.session,  # account for self argument in wraps
+                authenticate_frame,
+            )
+            mock_session_send.reset_mock()
+            encrypted_authenticate_frame = KNXIPFrame.init_from_body(
+                SecureWrapper(
+                    secure_session_id=self.mock_session_id,
+                    sequence_information=bytes.fromhex("00 00 00 00 00 00"),
+                    serial_number=self.mock_serial_number,
+                    message_tag=self.mock_message_tag,
+                    encrypted_data=bytes.fromhex(
+                        "79 15 a4 f3 6e 6e 42 08"
+                        "d2 8b 4a 20 7d 8f 35 c0"
+                        "d1 38 c2 6a 7b 5e 71 69"
+                    ),
+                    message_authentication_code=bytes.fromhex(
+                        "52 db a8 e7 e4 bd 80 bd 7d 86 8a 3a e7 87 49 de"
+                    ),
+                )
+            )
+            mock_super_send.assert_called_once_with(
+                encrypted_authenticate_frame,
+                None,  # None for addr in TCP transport
+            )
+            mock_super_send.reset_mock()
+            # incoming
+            encrypted_session_status_frame = KNXIPFrame.init_from_body(
+                SecureWrapper(
+                    secure_session_id=self.mock_session_id,
+                    sequence_information=bytes.fromhex("00 00 00 00 00 00"),
+                    serial_number=bytes.fromhex("00 fa aa aa aa aa"),
+                    message_tag=self.mock_message_tag,
+                    encrypted_data=bytes.fromhex("26 15 6d b5 c7 49 88 8f"),
+                    message_authentication_code=bytes.fromhex(
+                        "a3 73 c3 e0 b4 bd e4 49 7c 39 5e 4b 1c 2f 46 a1"
+                    ),
+                )
+            )
+            self.session.handle_knxipframe(
+                encrypted_session_status_frame, HPAI(*self.mock_addr)
+            )
 
-        await connect_task
         assert self.session.initialized is True
         assert not self.session._keepalive_task.done()
 
@@ -253,36 +253,36 @@ class TestSecureSession:
         callback_mock = Mock()
         self.session.register_callback(callback_mock)
         # setup session
-        connect_task = asyncio.create_task(self.session.connect())
-        await time_travel(0)
-        session_response_frame = KNXIPFrame.init_from_body(
-            SessionResponse(
-                secure_session_id=1,
-                ecdh_server_public_key=self.mock_server_public_key,
-                message_authentication_code=bytes.fromhex(
-                    "a9 22 50 5a aa 43 61 63 57 0b d5 49 4c 2d f2 a3"
-                ),
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(self.session.connect)
+            await time_travel(0)
+            session_response_frame = KNXIPFrame.init_from_body(
+                SessionResponse(
+                    secure_session_id=1,
+                    ecdh_server_public_key=self.mock_server_public_key,
+                    message_authentication_code=bytes.fromhex(
+                        "a9 22 50 5a aa 43 61 63 57 0b d5 49 4c 2d f2 a3"
+                    ),
+                )
             )
-        )
-        self.session.handle_knxipframe(session_response_frame, HPAI(*self.mock_addr))
-        await time_travel(0)
-        callback_mock.reset_mock()
-        encrypted_session_status_frame = KNXIPFrame.init_from_body(
-            SecureWrapper(
-                secure_session_id=self.mock_session_id,
-                sequence_information=bytes.fromhex("00 00 00 00 00 00"),
-                serial_number=bytes.fromhex("00 fa aa aa aa aa"),
-                message_tag=self.mock_message_tag,
-                encrypted_data=bytes.fromhex("26 15 6d b5 c7 49 88 8f"),
-                message_authentication_code=bytes.fromhex(
-                    "a3 73 c3 e0 b4 bd e4 49 7c 39 5e 4b 1c 2f 46 a1"
-                ),
+            self.session.handle_knxipframe(session_response_frame, HPAI(*self.mock_addr))
+            await time_travel(0)
+            callback_mock.reset_mock()
+            encrypted_session_status_frame = KNXIPFrame.init_from_body(
+                SecureWrapper(
+                    secure_session_id=self.mock_session_id,
+                    sequence_information=bytes.fromhex("00 00 00 00 00 00"),
+                    serial_number=bytes.fromhex("00 fa aa aa aa aa"),
+                    message_tag=self.mock_message_tag,
+                    encrypted_data=bytes.fromhex("26 15 6d b5 c7 49 88 8f"),
+                    message_authentication_code=bytes.fromhex(
+                        "a3 73 c3 e0 b4 bd e4 49 7c 39 5e 4b 1c 2f 46 a1"
+                    ),
+                )
             )
-        )
-        self.session.handle_knxipframe(
-            encrypted_session_status_frame, HPAI(*self.mock_addr)
-        )
-        await connect_task
+            self.session.handle_knxipframe(
+                encrypted_session_status_frame, HPAI(*self.mock_addr)
+            )
         assert self.session.initialized
         callback_mock.assert_called_once()
         callback_mock.reset_mock()
@@ -331,22 +331,22 @@ class TestSecureSession:
         time_travel: EventLoopClockAdvancer,
     ) -> None:
         """Test handling invalid session response."""
-        connect_task = asyncio.create_task(self.session.connect())
-        await time_travel(0)
-        session_response_frame = KNXIPFrame.init_from_body(
-            SessionResponse(
-                secure_session_id=1,
-                ecdh_server_public_key=self.mock_server_public_key,
-                message_authentication_code=bytes.fromhex(
-                    "ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
-                ),
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(self.session.connect)
+            await time_travel(0)
+            session_response_frame = KNXIPFrame.init_from_body(
+                SessionResponse(
+                    secure_session_id=1,
+                    ecdh_server_public_key=self.mock_server_public_key,
+                    message_authentication_code=bytes.fromhex(
+                        "ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
+                    ),
+                )
             )
-        )
-        with pytest.raises(CommunicationError):
-            self.session.handle_knxipframe(
-                session_response_frame, HPAI(*self.mock_addr)
-            )
-            await connect_task
+            with pytest.raises(CommunicationError):
+                self.session.handle_knxipframe(
+                    session_response_frame, HPAI(*self.mock_addr)
+                )
         # only SessionRequest, no SessionAuthenticate
         mock_super_send.assert_called_once()
 
@@ -365,60 +365,60 @@ class TestSecureSession:
     ) -> None:
         """Test handling initializing session without verifying server authenticity."""
         self.session._device_authentication_code = None
-        connect_task = asyncio.create_task(self.session.connect())
-        await time_travel(0)
-        mock_super_send.reset_mock()
-        invalid_session_response_frame = KNXIPFrame.init_from_body(
-            SessionResponse(
-                secure_session_id=1,
-                ecdh_server_public_key=self.mock_server_public_key,
-                message_authentication_code=bytes.fromhex(
-                    "ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
-                ),
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(self.session.connect)
+            await time_travel(0)
+            mock_super_send.reset_mock()
+            invalid_session_response_frame = KNXIPFrame.init_from_body(
+                SessionResponse(
+                    secure_session_id=1,
+                    ecdh_server_public_key=self.mock_server_public_key,
+                    message_authentication_code=bytes.fromhex(
+                        "ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff"
+                    ),
+                )
             )
-        )
-        self.session.handle_knxipframe(
-            invalid_session_response_frame, HPAI(*self.mock_addr)
-        )
-        await time_travel(0)
-        # outgoing
-        encrypted_authenticate_frame = KNXIPFrame.init_from_body(
-            SecureWrapper(
-                secure_session_id=self.mock_session_id,
-                sequence_information=bytes.fromhex("00 00 00 00 00 00"),
-                serial_number=self.mock_serial_number,
-                message_tag=self.mock_message_tag,
-                encrypted_data=bytes.fromhex(
-                    "79 15 a4 f3 6e 6e 42 08"
-                    "d2 8b 4a 20 7d 8f 35 c0"
-                    "d1 38 c2 6a 7b 5e 71 69"
-                ),
-                message_authentication_code=bytes.fromhex(
-                    "52 db a8 e7 e4 bd 80 bd 7d 86 8a 3a e7 87 49 de"
-                ),
+            self.session.handle_knxipframe(
+                invalid_session_response_frame, HPAI(*self.mock_addr)
             )
-        )
-        mock_super_send.assert_called_once_with(
-            encrypted_authenticate_frame,
-            None,  # None for addr in TCP transport
-        )
-        # incoming
-        encrypted_session_status_frame = KNXIPFrame.init_from_body(
-            SecureWrapper(
-                secure_session_id=self.mock_session_id,
-                sequence_information=bytes.fromhex("00 00 00 00 00 00"),
-                serial_number=bytes.fromhex("00 fa aa aa aa aa"),
-                message_tag=self.mock_message_tag,
-                encrypted_data=bytes.fromhex("26 15 6d b5 c7 49 88 8f"),
-                message_authentication_code=bytes.fromhex(
-                    "a3 73 c3 e0 b4 bd e4 49 7c 39 5e 4b 1c 2f 46 a1"
-                ),
+            await time_travel(0)
+            # outgoing
+            encrypted_authenticate_frame = KNXIPFrame.init_from_body(
+                SecureWrapper(
+                    secure_session_id=self.mock_session_id,
+                    sequence_information=bytes.fromhex("00 00 00 00 00 00"),
+                    serial_number=self.mock_serial_number,
+                    message_tag=self.mock_message_tag,
+                    encrypted_data=bytes.fromhex(
+                        "79 15 a4 f3 6e 6e 42 08"
+                        "d2 8b 4a 20 7d 8f 35 c0"
+                        "d1 38 c2 6a 7b 5e 71 69"
+                    ),
+                    message_authentication_code=bytes.fromhex(
+                        "52 db a8 e7 e4 bd 80 bd 7d 86 8a 3a e7 87 49 de"
+                    ),
+                )
             )
-        )
-        self.session.handle_knxipframe(
-            encrypted_session_status_frame, HPAI(*self.mock_addr)
-        )
-        await connect_task
+            mock_super_send.assert_called_once_with(
+                encrypted_authenticate_frame,
+                None,  # None for addr in TCP transport
+            )
+            # incoming
+            encrypted_session_status_frame = KNXIPFrame.init_from_body(
+                SecureWrapper(
+                    secure_session_id=self.mock_session_id,
+                    sequence_information=bytes.fromhex("00 00 00 00 00 00"),
+                    serial_number=bytes.fromhex("00 fa aa aa aa aa"),
+                    message_tag=self.mock_message_tag,
+                    encrypted_data=bytes.fromhex("26 15 6d b5 c7 49 88 8f"),
+                    message_authentication_code=bytes.fromhex(
+                        "a3 73 c3 e0 b4 bd e4 49 7c 39 5e 4b 1c 2f 46 a1"
+                    ),
+                )
+            )
+            self.session.handle_knxipframe(
+                encrypted_session_status_frame, HPAI(*self.mock_addr)
+            )
         assert self.session.initialized is True
         # async teardown
         self.session.stop()
@@ -438,18 +438,18 @@ class TestSecureSession:
         time_travel: EventLoopClockAdvancer,
     ) -> None:
         """Test handling no session status while authenticating."""
-        connect_task = asyncio.create_task(self.session.connect())
-        await time_travel(0)
-        session_response_frame = KNXIPFrame.init_from_body(
-            SessionResponse(
-                secure_session_id=1,
-                ecdh_server_public_key=self.mock_server_public_key,
-                message_authentication_code=bytes.fromhex(
-                    "a9 22 50 5a aa 43 61 63 57 0b d5 49 4c 2d f2 a3"
-                ),
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(self.session.connect)
+            await time_travel(0)
+            session_response_frame = KNXIPFrame.init_from_body(
+                SessionResponse(
+                    secure_session_id=1,
+                    ecdh_server_public_key=self.mock_server_public_key,
+                    message_authentication_code=bytes.fromhex(
+                        "a9 22 50 5a aa 43 61 63 57 0b d5 49 4c 2d f2 a3"
+                    ),
+                )
             )
-        )
-        self.session.handle_knxipframe(session_response_frame, HPAI(*self.mock_addr))
-        with pytest.raises(CommunicationError):
-            await time_travel(10)
-            await connect_task
+            self.session.handle_knxipframe(session_response_frame, HPAI(*self.mock_addr))
+            with pytest.raises(CommunicationError):
+                await time_travel(10)

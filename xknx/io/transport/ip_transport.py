@@ -3,8 +3,7 @@ Abstract base for a specific IP transports (TCP or UDP).
 
 Frames received from the wire are dispatched to consumers via the
 :meth:`KNXIPTransport.filter` async context manager which yields a memory
-object receive stream. This replaces the callback-driven design of the
-previous asyncio Protocol/Transport-based implementation.
+object receive stream.
 """
 
 from __future__ import annotations

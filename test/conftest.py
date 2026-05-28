@@ -8,11 +8,13 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Awaitable, Iterator
 from dataclasses import dataclass
+from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
 
 import anyio
+import anyio.abc
 import pytest
 
 from xknx import XKNX
@@ -94,6 +96,59 @@ skip_3_10 = pytest.mark.skipif(
     sys.version_info < (3, 11),
     reason="requires Python 3.11 or higher",
 )
+
+
+# ---------------------------------------------------------------------------
+# test helpers
+# ---------------------------------------------------------------------------
+
+
+class _PendingTask:
+    """Handle returned by :func:`spawn` to inspect a spawned task.
+
+    Replaces the asyncio-specific ``task = asyncio.create_task(...)`` pattern
+    used in the legacy test suite. Tests typically::
+
+        async with anyio.create_task_group() as tg:
+            task = spawn(tg, some_coro(arg1))
+            await anyio.sleep(0)
+            # inspect what was sent, trigger completion, ...
+        # the task group awaits the runner; result/error are populated
+        assert task.result == expected
+    """
+
+    __slots__ = ("done", "error", "result")
+
+    def __init__(self) -> None:
+        self.done = False
+        self.error: BaseException | None = None
+        self.result: Any = None
+
+
+def spawn(
+    tg: anyio.abc.TaskGroup,
+    coro: Awaitable[Any],
+    *,
+    name: str | None = None,
+) -> _PendingTask:
+    """Run ``coro`` as a background task inside ``tg``; return a handle.
+
+    The handle's ``result``/``error``/``done`` attributes are populated when
+    the runner finishes - which the surrounding task group guarantees has
+    happened by the time it exits.
+    """
+    handle = _PendingTask()
+
+    async def _runner() -> None:
+        try:
+            handle.result = await coro
+        except BaseException as exc:  # noqa: BLE001
+            handle.error = exc
+        finally:
+            handle.done = True
+
+    tg.start_soon(_runner, name=name)
+    return handle
 
 
 # ---------------------------------------------------------------------------

@@ -84,7 +84,7 @@ class Devices:
         self.__devices.append(device)
         device.register_state_updater()
         if self.started.is_set():
-            # start if device was added after async_start_device_tasks() / xknx.start()
+            # start if device was added after connecting
             device.async_start_tasks()
 
     def async_remove(self, device: Device) -> None:

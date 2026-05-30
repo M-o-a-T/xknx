@@ -17,13 +17,9 @@ import anyio
 from xknx import XKNX
 
 async def main():
-    xknx = XKNX()
-    await xknx.start()
-
-    # USING THE XKNX OBJECT, e.g. for
-    # controlling lights, dimmers, shutters
-
-    await xknx.stop()
+    async with XKNX() as xknx:
+        # USING THE XKNX OBJECT, e.g. for
+        # controlling lights, dimmers, shutters
 
 anyio.run(main)
 ```
@@ -38,23 +34,13 @@ async def main():
 
 
 ```python
-    xknx = XKNX()
+    async with XKNX() as xknx:
+        ...
 ```
 
 Initialization of XKNX object. Constructor may take several arguments like a reference to the asyncio-loop or various callbacks for device updates or telegram received. See [XKNX object documentation](/xknx) for details.
 
-```python
-    await xknx.start()
-```
+Within the async context the `XKNX` object is connected to a KNX/IP device using either a tunnel or Multicast UDP.
 
-Asynchronous start of the XKNX object. `xknx.start()` will connect to a KNX/IP device and either build a tunnel or connect through Multicast UDP.
-
-```python
-    await xknx.stop()
-```
-
-Asynchronous stop of the XKNX object. `xknx.stop()` will disconnect from Tunnels - which is important bc most of the devices have a limited amount of channels.
-
-
-
+When exiting the context the connection is torn down automatically.
 

@@ -57,12 +57,11 @@ anyio.run(main)
 from xknx import XKNX
 from xknx.devices import DateDevice
 
-xknx = XKNX()
-date_device = DateDevice(xknx, 'TimeTest', group_address='1/2/3')
-xknx.devices.async_add(date_device)
+async with XKNX() as xknx:
+    date_device = DateDevice(xknx, 'TimeTest', group_address='1/2/3')
+    xknx.devices.async_add(date_device)
 
-await xknx.start()
-# Sending Time to KNX bus
-await time_device.broadcast_localtime()
+    # Sending Time to KNX bus
+    await time_device.broadcast_localtime()
 ```
 

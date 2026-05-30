@@ -64,7 +64,8 @@ connection_config = ConnectionConfig(
     individual_address="1.0.240",
     secure_config=secure_config,
 )
-xknx = XKNX(connection_config=connection_config)
+async with XKNX(connection_config=connection_config) as xknx:
+    ...
 ```
 
 An explicit connection configuration can be used. In this case a `connection_type` other than `ConnectionType.AUTOMATIC` shall be passed.
@@ -76,41 +77,16 @@ For AUTOMATIC connections this setting selects a host from a given keyfile.
 For TCP TUNNELING connections this setting requests a tunnel to that individual address.
 For SECURE tunnels this setting selects an interface from a given keyfile.
 
-# [](#header-2)Starting
+# [](#header-2)Starting and stopping
 
 ```python
-await xknx.start()
+async with XKNX(connection_config=connection_config) as xknx:
+    ...
 ```
 
-`xknx.start()` will search for KNX/IP devices in the network and either build a KNX/IP-Tunnel or open a multicast KNX/IP-Routing connection. `start()` will not take any parameters.
+Entering the context causes XKNX to search for KNX/IP devices in the network and either build a KNX/IP-Tunnel or open a multicast KNX/IP-Routing connection.
 
-# [](#header-2)Stopping
-
-```python
-await xknx.stop()
-```
-
-Will disconnect from tunneling devices and stop the different queues.
-
-# [](#header-2)Using XKNX as an asynchronous context manager
-
-You can also use an asynchronous context manager instead of calling `xknx.start()` and `xknx.stop()`:
-
-```python
-import anyio
-
-async def main():
-    async with XKNX() as xknx:
-        switch = Switch(xknx,
-                name='TestSwitch',
-                group_address='1/1/11'
-        )
-        xknx.devices.async_add(switch)
-
-        await switch.set_on()
-
-anyio.run(main)
-```
+The connection is stopped when your code exits the context.
 
 # [](#header-2)Devices
 

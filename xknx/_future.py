@@ -1,9 +1,8 @@
-"""
-This module contains an awaitable value.
-"""
+"""Awaitable value wrapper for anyio compatibility."""
 
 from __future__ import annotations
 
+from collections.abc import Generator
 from concurrent.futures import CancelledError
 from typing import TYPE_CHECKING, Any, TypeVar
 
@@ -14,7 +13,7 @@ import outcome
 if TYPE_CHECKING:
     from anyio.abc import CancelScope
 
-__all__ = ["ValueEvent"]
+__all__ = ["_Future"]
 
 T = TypeVar("T")
 
@@ -36,10 +35,12 @@ class _Future:
         self.value = outcome.Value(value)  # support for attrs
         self.event.set()
 
-    set_result = set
+    def set_result(self, value: Any) -> None:
+        """Alias for set()."""
+        self.set(value)
 
     def set_error(self, exc: Exception) -> None:
-        """Set the result to raise this exceptio, and wake any waiting task."""
+        """Set the result to raise this exception, and wake any waiting task."""
         self.value = outcome.Error(exc)  # support for attrs
         self.event.set()
 
@@ -82,6 +83,6 @@ class _Future:
         await self.event.wait()
         return self.value.unwrap()  # ty:ignore[unresolved-attribute]  # value is set after wait
 
-    @property
-    def __await__(self):
-        return self.get().__await__
+    def __await__(self) -> Generator[Any, None, Any]:
+        """Return an awaitable for this future."""
+        return self.get().__await__()

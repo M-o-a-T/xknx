@@ -57,7 +57,7 @@ class _Queue(Generic[T]):
         return f"<{type(self).__name__}>"
 
     def qsize(self) -> int:
-        """Number of items in the queue."""
+        """Return the number of items in the queue."""
         return self._r.statistics().current_buffer_used
 
     @property

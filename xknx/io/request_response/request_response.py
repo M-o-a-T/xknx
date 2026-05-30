@@ -92,4 +92,4 @@ class RequestResponse:
         return True
 
     def on_success_hook(self, knxipframe: KNXIPFrame) -> None:
-        """Hook for derived classes: do something after a successful response."""
+        """Allow derived classes to do something after a successful response."""

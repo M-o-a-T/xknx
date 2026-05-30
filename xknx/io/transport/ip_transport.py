@@ -63,6 +63,7 @@ class KNXIPTransport(ABC):
     local_hpai: HPAI
 
     def __init__(self, xknx: XKNX) -> None:
+        """Initialize KNXIPTransport."""
         self.xknx = xknx
         self.remote_addr: tuple[str, int]
         self._filters: list[
@@ -171,4 +172,5 @@ class KNXIPTransport(ABC):
     # truthiness check meaning "is the underlying socket still alive?".
     @property
     def transport(self) -> object | None:  # pragma: no cover - thin shim
+        """Return self if open, None if closed."""
         return None if self._closed else self

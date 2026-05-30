@@ -791,10 +791,8 @@ class TCPTunnel(_Tunnel):
 
     async def _watch_transport_task(self) -> None:
         """Trigger ``_tunnel_lost`` when the TCP transport closes unexpectedly."""
-        # Poll the ``closed`` flag - cheap and avoids hooking in additional callbacks.
-        while not self.transport.closed:
+        while not self.transport.closed:  # noqa: ASYNC110
             await anyio.sleep(0.5)
-        # ``_tunnel_lost`` is a no-op if already disconnected
         self._tunnel_lost()
 
     async def _send_tunnelling_request(self, frame: TunnellingRequest) -> None:

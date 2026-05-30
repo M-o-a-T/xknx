@@ -1,15 +1,11 @@
 """Types used by XKNX."""
 
 from collections.abc import Callable
-import sys
 from typing import TYPE_CHECKING, TypedDict, TypeVar
 
-if sys.version_info >= (3, 11):
-    from typing import Self as Self
-else:
+if TYPE_CHECKING:
     from typing import Self as Self
 
-if TYPE_CHECKING:
     from ..core.connection_manager import XknxConnectionState
     from ..devices import Device
     from ..telegram import Telegram

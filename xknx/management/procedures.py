@@ -82,17 +82,17 @@ async def nm_individual_address_check(
 
 async def nm_individual_address_read(
     xknx: XKNX,
-    timeout: float | None = 3,
+    *,
     raise_if_multiple: bool = False,
 ) -> list[IndividualAddress]:
     """
     Request individual addresses of all devices that are in programming mode.
 
     :param xknx: XKNX object
-    :param timeout: specifies the timeout in seconds, the KNX specification requires a timeout of 3s
     :param raise_if_multiple: if true, ManagementConnectionError is raised when multiple devices are in programming mode
     :returns: list of individual address of devices in programming mode
     """
+    timeout = 3
 
     addresses = []
     # initialize queue or event handler gathering broadcasts
@@ -192,9 +192,9 @@ nm_invididual_address_write = nm_individual_address_write
 async def nm_individual_address_serial_number_read(
     xknx: XKNX,
     serial: bytes,
-    timeout: float = 3,
 ) -> IndividualAddress | None:
     """Read individual address from device with specified serial number."""
+    timeout = 3
 
     # initialize queue or event handler gathering broadcasts
     async with xknx.management.broadcast() as bc_context:

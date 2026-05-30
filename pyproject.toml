@@ -88,6 +88,7 @@ disable = [
   "ungrouped-imports",              # handled by ruff
   "unused-argument",                # generic callbacks and setup methods create a lot of warnings
   "wrong-import-order",             # handled by ruff
+  "expression-not-assigned",        # ruff
 ]
 # disabled for tests via command line options in tox.ini:
 #   - protected-access

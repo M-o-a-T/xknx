@@ -10,10 +10,11 @@ import socket
 import subprocess
 import sys
 import time
-from typing import Any
+from typing import Any, Self
 from unittest.mock import AsyncMock, Mock, patch
 
 import anyio
+from anyio import get_cancelled_exc_class
 import anyio.abc
 import pytest
 

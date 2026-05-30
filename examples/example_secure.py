@@ -26,11 +26,10 @@ async def main() -> None:
     )
     xknx = XKNX(connection_config=connection_config)
 
-    await xknx.start()
-    print("Tunnel connected")
-    group_value_write(xknx, "1/0/32", True)
-    await anyio.sleep(5)
-    await xknx.stop()
+    async with xknx:
+        print("Tunnel connected")
+        group_value_write(xknx, "1/0/32", True)
+        await anyio.sleep(5)
 
 
 anyio.run(main)

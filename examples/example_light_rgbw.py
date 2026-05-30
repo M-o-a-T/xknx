@@ -10,41 +10,40 @@ from xknx.remote_value import RemoteValueColorRGBW
 async def main() -> None:
     """Connect to KNX/IP bus and set different colors."""
     xknx = XKNX()
-    await xknx.start()
+    async with xknx:
 
-    rgbw = RemoteValueColorRGBW(
-        xknx,
-        group_address="1/1/40",
-        group_address_state="1/1/41",
-        device_name="RGBWLight",
-    )
+        rgbw = RemoteValueColorRGBW(
+            xknx,
+            group_address="1/1/40",
+            group_address_state="1/1/41",
+            device_name="RGBWLight",
+        )
 
-    rgbw.set(RGBWColor(255, 255, 255, 0))  # cold-white
-    await anyio.sleep(1)
-    rgbw.set(RGBWColor(0, 0, 0, 255))  # warm-white
-    await anyio.sleep(1)
-    rgbw.set(RGBWColor(0, 0, 0, 0))  # off
-    await anyio.sleep(1)
+        rgbw.set(RGBWColor(255, 255, 255, 0))  # cold-white
+        await anyio.sleep(1)
+        rgbw.set(RGBWColor(0, 0, 0, 255))  # warm-white
+        await anyio.sleep(1)
+        rgbw.set(RGBWColor(0, 0, 0, 0))  # off
+        await anyio.sleep(1)
 
-    rgbw.set(RGBWColor(255, 0, 0, 0))  # red
-    await anyio.sleep(1)
-    rgbw.set(RGBWColor(0, 255, 0, 0))  # green
-    await anyio.sleep(1)
-    rgbw.set(RGBWColor(0, 0, 255, 0))  # blue
-    await anyio.sleep(1)
-    rgbw.set(RGBWColor(0, 0, 0, 0))  # off
-    await anyio.sleep(1)
+        rgbw.set(RGBWColor(255, 0, 0, 0))  # red
+        await anyio.sleep(1)
+        rgbw.set(RGBWColor(0, 255, 0, 0))  # green
+        await anyio.sleep(1)
+        rgbw.set(RGBWColor(0, 0, 255, 0))  # blue
+        await anyio.sleep(1)
+        rgbw.set(RGBWColor(0, 0, 0, 0))  # off
+        await anyio.sleep(1)
 
-    rgbw.set(RGBWColor(255, 255, 0, 0))
-    await anyio.sleep(1)
-    rgbw.set(RGBWColor(0, 255, 255, 0))
-    await anyio.sleep(1)
-    rgbw.set(RGBWColor(255, 0, 255, 0))
-    await anyio.sleep(1)
-    rgbw.set(RGBWColor(0, 0, 0, 0))  # off
-    await anyio.sleep(1)
+        rgbw.set(RGBWColor(255, 255, 0, 0))
+        await anyio.sleep(1)
+        rgbw.set(RGBWColor(0, 255, 255, 0))
+        await anyio.sleep(1)
+        rgbw.set(RGBWColor(255, 0, 255, 0))
+        await anyio.sleep(1)
+        rgbw.set(RGBWColor(0, 0, 0, 0))  # off
+        await anyio.sleep(1)
 
-    await xknx.stop()
 
 
 anyio.run(main)

@@ -20,19 +20,18 @@ async def main() -> None:
             connection_type=ConnectionType.TUNNELING_TCP,
         ),
     )
-    await xknx.start()
-    light = Light(
-        xknx,
-        name="TestLight",
-        group_address_switch="1/1/45",
-        group_address_switch_state="1/0/45",
-        device_updated_cb=light_callback,
-    )
-    xknx.devices.async_add(light)
-    # turn on light and listen for 10 seconds for changes
-    await light.set_on()
-    await anyio.sleep(10)
-    await xknx.stop()
+    async with xknx:
+        light = Light(
+            xknx,
+            name="TestLight",
+            group_address_switch="1/1/45",
+            group_address_switch_state="1/0/45",
+            device_updated_cb=light_callback,
+        )
+        xknx.devices.async_add(light)
+        # turn on light and listen for 10 seconds for changes
+        await light.set_on()
+        await anyio.sleep(10)
 
 
 anyio.run(main)

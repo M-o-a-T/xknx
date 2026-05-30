@@ -5,15 +5,15 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-from xknx.core.value_reader import ValueReader
-from xknx.dpt import DPTArray, DPTBase, DPTBinary
-from xknx.telegram import Telegram
-from xknx.telegram.address import DeviceAddressableType, parse_device_group_address
-from xknx.telegram.apci import GroupValueRead, GroupValueResponse, GroupValueWrite
-from xknx.typing import DPTParsable
+from ..core.value_reader import ValueReader
+from ..dpt import DPTArray, DPTBase, DPTBinary
+from ..telegram import Telegram
+from ..telegram.address import DeviceAddressableType, parse_device_group_address
+from ..telegram.apci import GroupValueRead, GroupValueResponse, GroupValueWrite
+from ..typing import DPTParsable
 
 if TYPE_CHECKING:
-    from xknx.xknx import XKNX
+    from ..xknx import XKNX
 logger = logging.getLogger("xknx.tools")
 
 

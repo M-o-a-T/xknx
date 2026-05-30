@@ -11,25 +11,25 @@ from contextlib import asynccontextmanager
 
 import anyio
 
-from xknx._queue import _Queue
-from xknx.cemi import CEMIHandler
-from xknx.core import (
+from ._queue import _Queue
+from .cemi import CEMIHandler
+from .core import (
     ConnectionManager,
     GroupAddressDPT,
     TaskRegistry,
     TelegramQueue,
 )
-from xknx.core.state_updater import StateUpdater, TrackerOptionType
-from xknx.devices import Device, Devices
-from xknx.io import (
+from .core.state_updater import StateUpdater, TrackerOptionType
+from .devices import Device, Devices
+from .io import (
     DEFAULT_MCAST_GRP,
     DEFAULT_MCAST_PORT,
     ConnectionConfig,
     knx_interface_factory,
 )
-from xknx.management import Management
-from xknx.telegram import GroupAddress, GroupAddressType, IndividualAddress, Telegram
-from xknx.typing import (
+from .management import Management
+from .telegram import GroupAddress, GroupAddressType, IndividualAddress, Telegram
+from .typing import (
     ConnectionChangeCallbackType,
     DeviceCallbackType,
     TelegramCallbackType,

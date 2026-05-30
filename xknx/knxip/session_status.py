@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from xknx.exceptions import CouldNotParseKNXIP
+from ..exceptions import CouldNotParseKNXIP
 
 from .body import KNXIPBody
 from .knxip_enum import KNXIPServiceType, SecureSessionStatusCode

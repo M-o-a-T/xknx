@@ -14,12 +14,12 @@ import anyio
 import logging
 from typing import TYPE_CHECKING
 
-from xknx.telegram import Telegram
-from xknx.telegram.address import GroupAddress, InternalGroupAddress
-from xknx.telegram.apci import GroupValueRead, GroupValueResponse, GroupValueWrite
+from ..telegram import Telegram
+from ..telegram.address import GroupAddress, InternalGroupAddress
+from ..telegram.apci import GroupValueRead, GroupValueResponse, GroupValueWrite
 
 if TYPE_CHECKING:
-    from xknx.xknx import XKNX
+    from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.log")
 

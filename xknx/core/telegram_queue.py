@@ -17,14 +17,14 @@ from functools import partial
 import logging
 from typing import TYPE_CHECKING
 
-from xknx._queue import _Queue
-from xknx.exceptions import CommunicationError, XKNXException
-from xknx.telegram import AddressFilter, Telegram, TelegramDirection
-from xknx.telegram.address import GroupAddress, InternalGroupAddress
-from xknx.typing import TelegramCallbackType
+from .._queue import _Queue
+from ..exceptions import CommunicationError, XKNXException
+from ..telegram import AddressFilter, Telegram, TelegramDirection
+from ..telegram.address import GroupAddress, InternalGroupAddress
+from ..typing import TelegramCallbackType
 
 if TYPE_CHECKING:
-    from xknx.xknx import XKNX
+    from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.log")
 telegram_logger = logging.getLogger("xknx.telegram")

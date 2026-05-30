@@ -11,7 +11,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 
-from xknx.cemi import CEMIFrame
+from ..cemi import CEMIFrame
 
 from .transport.ip_transport import KNXIPTransport
 

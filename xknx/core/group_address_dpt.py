@@ -5,18 +5,18 @@ from __future__ import annotations
 from collections.abc import Mapping
 import logging
 
-from xknx.dpt.dpt import DPTBase
-from xknx.exceptions import ConversionError, CouldNotParseAddress, CouldNotParseTelegram
-from xknx.telegram import Telegram, TelegramDecodedData
-from xknx.telegram.address import (
+from ..dpt.dpt import DPTBase
+from ..exceptions import ConversionError, CouldNotParseAddress, CouldNotParseTelegram
+from ..telegram import Telegram, TelegramDecodedData
+from ..telegram.address import (
     DeviceAddressableType,
     DeviceGroupAddress,
     GroupAddress,
     InternalGroupAddress,
     parse_device_group_address,
 )
-from xknx.telegram.apci import GroupValueResponse, GroupValueWrite
-from xknx.typing import DPTParsable
+from ..telegram.apci import GroupValueResponse, GroupValueWrite
+from ..typing import DPTParsable
 
 _GA_DPT_LOGGER = logging.getLogger("xknx.ga_dpt")
 

@@ -7,19 +7,19 @@ from typing import TYPE_CHECKING
 
 import anyio
 
-from xknx.exceptions import (
+from ..exceptions import (
     ManagementConnectionError,
     ManagementConnectionRefused,
     ManagementConnectionTimeout,
 )
-from xknx.telegram import Telegram, apci, tpci
-from xknx.telegram.address import (
+from ..telegram import Telegram, apci, tpci
+from ..telegram.address import (
     IndividualAddress,
     IndividualAddressableType,
 )
 
 if TYPE_CHECKING:
-    from xknx import XKNX
+    from . import XKNX
 
 logger = logging.getLogger("xknx.management.procedures")
 

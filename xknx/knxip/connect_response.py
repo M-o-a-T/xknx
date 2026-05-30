@@ -8,8 +8,8 @@ assigns a communication channel and an individual address for the client.
 
 from __future__ import annotations
 
-from xknx.exceptions import CouldNotParseKNXIP
-from xknx.telegram import IndividualAddress
+from ..exceptions import CouldNotParseKNXIP
+from ..telegram import IndividualAddress
 
 from .body import KNXIPBodyResponse
 from .error_code import ErrorCode

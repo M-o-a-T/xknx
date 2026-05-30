@@ -9,9 +9,9 @@ from __future__ import annotations
 import anyio
 from collections.abc import Iterator
 
-from xknx.telegram import Telegram
-from xknx.telegram.address import DeviceGroupAddress, GroupAddress, InternalGroupAddress
-from xknx.typing import DeviceCallbackType
+from ..telegram import Telegram
+from ..telegram.address import DeviceGroupAddress, GroupAddress, InternalGroupAddress
+from ..typing import DeviceCallbackType
 
 from .device import Device
 

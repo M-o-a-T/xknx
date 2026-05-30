@@ -15,10 +15,10 @@ from enum import Enum
 import struct
 from typing import ClassVar, cast
 
-from xknx.dpt import DPTArray, DPTBinary
-from xknx.exceptions import ConversionError
-from xknx.secure.data_secure_asdu import SecureData, SecurityControlField
-from xknx.telegram.address import IndividualAddress
+from ..dpt import DPTArray, DPTBinary
+from ..exceptions import ConversionError
+from ..secure.data_secure_asdu import SecureData, SecurityControlField
+from ..telegram.address import IndividualAddress
 
 
 def encode_cmd_and_payload(

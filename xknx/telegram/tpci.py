@@ -9,7 +9,7 @@ from __future__ import annotations
 from abc import ABC
 from typing import ClassVar
 
-from xknx.exceptions import ConversionError
+from ..exceptions import ConversionError
 
 CONTROL_BIT_MASK = 0x80
 NUMBERED_BIT_MASK = 0x40

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
-from xknx.dpt import DPTBase, DPTComplexData, DPTEnumData
+from ..dpt import DPTBase, DPTComplexData, DPTEnumData
 
 from .address import GroupAddress, IndividualAddress, InternalGroupAddress
 from .apci import APCI

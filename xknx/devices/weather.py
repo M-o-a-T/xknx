@@ -20,8 +20,8 @@ from datetime import date, datetime
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
-from xknx.dpt import DPTPressure, DPTPressure2Byte
-from xknx.remote_value import (
+from ..dpt import DPTPressure, DPTPressure2Byte
+from ..remote_value import (
     GroupAddressesType,
     RemoteValue,
     RemoteValueByLength,
@@ -32,8 +32,8 @@ from xknx.remote_value import (
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:
-    from xknx.telegram import Telegram
-    from xknx.xknx import XKNX
+    from ..telegram import Telegram
+    from ..xknx import XKNX
 
 
 class WeatherCondition(Enum):

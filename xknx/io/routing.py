@@ -14,10 +14,10 @@ import logging
 import random
 from typing import TYPE_CHECKING, Final
 
-from xknx.cemi import CEMIFrame, CEMIMessageCode
-from xknx.core import XknxConnectionState, XknxConnectionType
-from xknx.exceptions import CommunicationError
-from xknx.knxip import (
+from ..cemi import CEMIFrame, CEMIMessageCode
+from ..core import XknxConnectionState, XknxConnectionType
+from ..exceptions import CommunicationError
+from ..knxip import (
     HPAI,
     KNXIPFrame,
     KNXIPServiceType,
@@ -25,7 +25,7 @@ from xknx.knxip import (
     RoutingIndication,
     RoutingLostMessage,
 )
-from xknx.telegram import IndividualAddress
+from ..telegram import IndividualAddress
 
 from .const import DEFAULT_INDIVIDUAL_ADDRESS, DEFAULT_MCAST_GRP, DEFAULT_MCAST_PORT
 from .interface import CEMIBytesCallbackType, Interface
@@ -33,7 +33,7 @@ from .ip_secure import SecureGroup
 from .transport import UDPTransport
 
 if TYPE_CHECKING:
-    from xknx.xknx import XKNX
+    from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.log")
 

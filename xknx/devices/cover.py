@@ -15,8 +15,8 @@ from collections.abc import Iterator
 import logging
 from typing import TYPE_CHECKING, Any, Final
 
-from xknx.core import Task
-from xknx.remote_value import (
+from ..core import Task
+from ..remote_value import (
     GroupAddressesType,
     RemoteValue,
     RemoteValueScaling,
@@ -29,8 +29,8 @@ from .device import Device, DeviceCallbackType
 from .travelcalculator import TravelCalculator, TravelStatus
 
 if TYPE_CHECKING:
-    from xknx.telegram import Telegram
-    from xknx.xknx import XKNX
+    from ..telegram import Telegram
+    from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.log")
 

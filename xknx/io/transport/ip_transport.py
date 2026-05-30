@@ -20,11 +20,11 @@ from anyio.streams.memory import (
     MemoryObjectSendStream,
 )
 
-from xknx.exceptions import CommunicationError
-from xknx.knxip import HPAI, KNXIPFrame, KNXIPServiceType
+from ...exceptions import CommunicationError
+from ...knxip import HPAI, KNXIPFrame, KNXIPServiceType
 
 if TYPE_CHECKING:
-    from xknx.xknx import XKNX
+    from ...xknx import XKNX
 
 knx_logger = logging.getLogger("xknx.knx")
 

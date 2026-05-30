@@ -2,7 +2,7 @@
 
 from typing import Final
 
-from xknx.telegram.address import IndividualAddress
+from ..telegram.address import IndividualAddress
 
 DEFAULT_INDIVIDUAL_ADDRESS: Final = IndividualAddress("15.15.250")
 DEFAULT_MCAST_GRP: Final = "224.0.23.12"

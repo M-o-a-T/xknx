@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from xknx.knxip import DeviceConfigurationAck, DeviceConfigurationRequest, KNXIPFrame
+from ...knxip import DeviceConfigurationAck, DeviceConfigurationRequest, KNXIPFrame
 
 from .request_response import RequestResponse
 
 if TYPE_CHECKING:
-    from xknx.io.transport import UDPTransport
+    from ...io.transport import UDPTransport
 
 
 class DeviceConfiguration(RequestResponse):

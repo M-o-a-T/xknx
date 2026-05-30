@@ -12,19 +12,19 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
 
-from xknx.dpt import DPTBase
-from xknx.remote_value import (
+from ..dpt import DPTBase
+from ..remote_value import (
     GroupAddressesType,
     RemoteValue,
     RemoteValueSensor,
 )
-from xknx.typing import DPTParsable
+from ..typing import DPTParsable
 
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:
-    from xknx.telegram import Telegram
-    from xknx.xknx import XKNX
+    from ..telegram import Telegram
+    from ..xknx import XKNX
 
 
 class Sensor(Device):

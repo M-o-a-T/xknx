@@ -8,8 +8,8 @@ from datetime import datetime
 from functools import partial
 import logging
 
-from xknx.core.connection_state import XknxConnectionState, XknxConnectionType
-from xknx.typing import ConnectionChangeCallbackType
+from ..core.connection_state import XknxConnectionState, XknxConnectionType
+from ..typing import ConnectionChangeCallbackType
 
 logger = logging.getLogger("xknx.log")
 

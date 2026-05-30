@@ -8,10 +8,10 @@ from typing import TYPE_CHECKING, Final
 
 import anyio
 
-from xknx.exceptions import CommunicationError, XKNXException
-from xknx.io import util
-from xknx.io.gateway_scanner import GatewayDescriptor
-from xknx.knxip import (
+from ..exceptions import CommunicationError, XKNXException
+from ..io import util
+from ..io.gateway_scanner import GatewayDescriptor
+from ..knxip import (
     HPAI,
     SRP,
     DescriptionRequest,
@@ -26,8 +26,8 @@ from .const import DEFAULT_MCAST_PORT
 from .transport import UDPTransport
 
 if TYPE_CHECKING:
-    from xknx.io.transport import KNXIPTransport
-    from xknx.xknx import XKNX
+    from ..io.transport import KNXIPTransport
+    from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.log")
 

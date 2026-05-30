@@ -6,7 +6,7 @@ Connectionstate requests are used to determine if a tunnel connection is still a
 
 from __future__ import annotations
 
-from xknx.exceptions import CouldNotParseKNXIP
+from ..exceptions import CouldNotParseKNXIP
 
 from .body import KNXIPBody
 from .hpai import HPAI

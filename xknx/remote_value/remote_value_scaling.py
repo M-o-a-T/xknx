@@ -8,13 +8,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from xknx.dpt import DPTArray, DPTBinary
-from xknx.exceptions import CouldNotParseTelegram
+from ..dpt import DPTArray, DPTBinary
+from ..exceptions import CouldNotParseTelegram
 
 from .remote_value import GroupAddressesType, RemoteValue, RVCallbackType
 
 if TYPE_CHECKING:
-    from xknx.xknx import XKNX
+    from ..xknx import XKNX
 
 
 class RemoteValueScaling(RemoteValue[int]):

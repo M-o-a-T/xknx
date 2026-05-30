@@ -14,15 +14,15 @@ from functools import partial
 import time
 from typing import TYPE_CHECKING, cast
 
-from xknx.core import Task
-from xknx.remote_value import GroupAddressesType, RemoteValueSwitch
-from xknx.telegram.apci import GroupValueWrite
+from ..core import Task
+from ..remote_value import GroupAddressesType, RemoteValueSwitch
+from ..telegram.apci import GroupValueWrite
 
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:
-    from xknx.telegram import Telegram
-    from xknx.xknx import XKNX
+    from ..telegram import Telegram
+    from ..xknx import XKNX
 
 
 class BinarySensor(Device):

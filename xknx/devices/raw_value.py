@@ -13,13 +13,13 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
-from xknx.remote_value import GroupAddressesType, RemoteValueRaw
+from ..remote_value import GroupAddressesType, RemoteValueRaw
 
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:
-    from xknx.telegram import Telegram
-    from xknx.xknx import XKNX
+    from ..telegram import Telegram
+    from ..xknx import XKNX
 
 
 class RawValue(Device):

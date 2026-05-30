@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from xknx.exceptions import ConversionError
+from ..exceptions import ConversionError
 
 from .dpt import DPTBase
 from .payload import DPTArray, DPTBinary

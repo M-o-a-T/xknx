@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import socket
 
-from xknx.exceptions import ConversionError, CouldNotParseKNXIP
+from ..exceptions import ConversionError, CouldNotParseKNXIP
 
 from .knxip_enum import HostProtocol
 

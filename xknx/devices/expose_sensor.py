@@ -16,22 +16,22 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
 
-from xknx.core import Task
-from xknx.dpt import DPTArray, DPTBase, DPTBinary
-from xknx.remote_value import (
+from ..core import Task
+from ..dpt import DPTArray, DPTBase, DPTBinary
+from ..remote_value import (
     GroupAddressesType,
     RemoteValue,
     RemoteValueSensor,
     RemoteValueSwitch,
 )
-from xknx.telegram import TelegramDirection
-from xknx.typing import DPTParsable
+from ..telegram import TelegramDirection
+from ..typing import DPTParsable
 
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:
-    from xknx.telegram import Telegram
-    from xknx.xknx import XKNX
+    from ..telegram import Telegram
+    from ..xknx import XKNX
 
 
 class ExposeSensor(Device):

@@ -17,8 +17,8 @@ from abc import ABC, abstractmethod
 import socket
 from typing import NamedTuple, final
 
-from xknx.exceptions import CouldNotParseKNXIP
-from xknx.telegram import IndividualAddress
+from ..exceptions import CouldNotParseKNXIP
+from ..telegram import IndividualAddress
 
 from .knxip_enum import DIBServiceFamily, DIBTypeCode, KNXMedium
 

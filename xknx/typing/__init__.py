@@ -10,9 +10,9 @@ else:
     from typing_extensions import Self as Self
 
 if TYPE_CHECKING:
-    from xknx.core.connection_manager import XknxConnectionState
-    from xknx.devices import Device
-    from xknx.telegram import Telegram
+    from ..core.connection_manager import XknxConnectionState
+    from ..devices import Device
+    from ..telegram import Telegram
 
 CallbackType = Callable[[], None]
 

@@ -9,18 +9,18 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
-from xknx._future import _Future
-from xknx.exceptions import (
+from .._future import _Future
+from ..exceptions import (
     CommunicationError,
     ConfirmationError,
     ManagementConnectionError,
     ManagementConnectionRefused,
     ManagementConnectionTimeout,
 )
-from xknx._queue import _Queue
-from xknx.telegram import GroupAddress, IndividualAddress, Telegram
-from xknx.telegram.apci import APCI
-from xknx.telegram.tpci import (
+from .._queue import _Queue
+from ..telegram import GroupAddress, IndividualAddress, Telegram
+from ..telegram.apci import APCI
+from ..telegram.tpci import (
     TAck,
     TConnect,
     TDataBroadcast,
@@ -30,7 +30,7 @@ from xknx.telegram.tpci import (
 )
 
 if TYPE_CHECKING:
-    from xknx.xknx import XKNX
+    from ..xknx import XKNX
 logger = logging.getLogger("xknx.management")
 
 MANAGAMENT_ACK_TIMEOUT = 3

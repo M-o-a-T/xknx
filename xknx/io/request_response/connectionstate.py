@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from xknx.io.const import CONNECTIONSTATE_REQUEST_TIMEOUT
-from xknx.knxip import HPAI, ConnectionStateRequest, ConnectionStateResponse, KNXIPFrame
+from ...io.const import CONNECTIONSTATE_REQUEST_TIMEOUT
+from ...knxip import HPAI, ConnectionStateRequest, ConnectionStateResponse, KNXIPFrame
 
 from .request_response import RequestResponse
 
 if TYPE_CHECKING:
-    from xknx.io.transport import KNXIPTransport
+    from ...io.transport import KNXIPTransport
 
 
 class ConnectionState(RequestResponse):

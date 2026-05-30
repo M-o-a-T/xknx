@@ -9,13 +9,13 @@ from __future__ import annotations
 from enum import Enum
 from typing import TYPE_CHECKING
 
-from xknx.dpt import DPTArray, DPTBinary, DPTTemperature, DPTValue1Count
-from xknx.exceptions import ConversionError, CouldNotParseTelegram
+from ..dpt import DPTArray, DPTBinary, DPTTemperature, DPTValue1Count
+from ..exceptions import ConversionError, CouldNotParseTelegram
 
 from .remote_value import GroupAddressesType, RemoteValue, RVCallbackType
 
 if TYPE_CHECKING:
-    from xknx.xknx import XKNX
+    from ..xknx import XKNX
 
 
 class SetpointShiftMode(Enum):

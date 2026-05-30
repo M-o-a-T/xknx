@@ -16,13 +16,13 @@ from typing import TYPE_CHECKING
 import anyio
 import anyio.abc
 
-from xknx.exceptions import CommunicationError, CouldNotParseKNXIP
-from xknx.knxip import HPAI, KNXIPFrame
+from ...exceptions import CommunicationError, CouldNotParseKNXIP
+from ...knxip import HPAI, KNXIPFrame
 
 from .ip_transport import KNXIPTransport
 
 if TYPE_CHECKING:
-    from xknx.xknx import XKNX
+    from ...xknx import XKNX
 
 raw_socket_logger = logging.getLogger("xknx.raw_socket")
 logger = logging.getLogger("xknx.log")

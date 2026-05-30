@@ -15,15 +15,15 @@ import logging
 import threading
 from typing import TYPE_CHECKING, Any, TypeVar
 
-from xknx.cemi import CEMIFrame
-from xknx.exceptions import (
+from ..cemi import CEMIFrame
+from ..exceptions import (
     CommunicationError,
     InvalidSecureConfiguration,
     XKNXException,
 )
-from xknx.io import util
-from xknx.secure.keyring import InterfaceType, Keyring, XMLInterface, load_keyring
-from xknx.telegram import IndividualAddress
+from ..io import util
+from ..secure.keyring import InterfaceType, Keyring, XMLInterface, load_keyring
+from ..telegram import IndividualAddress
 
 from .connection import ConnectionConfig, ConnectionType
 from .const import DEFAULT_INDIVIDUAL_ADDRESS
@@ -35,7 +35,7 @@ from .tunnel import SecureTunnel, TCPTunnel, UDPTunnel, _Tunnel
 if TYPE_CHECKING:
     import concurrent
 
-    from xknx.xknx import XKNX
+    from ..xknx import XKNX
 
     from .interface import Interface
 

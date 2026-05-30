@@ -9,10 +9,10 @@ from datetime import datetime, timezone
 import logging
 import time
 
-from xknx.cemi import CEMILData
-from xknx.exceptions import DataSecureError
-from xknx.telegram.address import GroupAddress, IndividualAddress
-from xknx.telegram.apci import APCI, SecureAPDU
+from ..cemi import CEMILData
+from ..exceptions import DataSecureError
+from ..telegram.address import GroupAddress, IndividualAddress
+from ..telegram.apci import APCI, SecureAPDU
 
 from .data_secure_asdu import (
     SecureData,

@@ -10,8 +10,8 @@ from inspect import isabstract
 import struct
 from typing import Any, Generic, TypeVar, cast, final
 
-from xknx.exceptions import ConversionError, CouldNotParseTelegram
-from xknx.typing import DPTParsable, Self
+from ..exceptions import ConversionError, CouldNotParseTelegram
+from ..typing import DPTParsable, Self
 
 from .payload import DPTArray, DPTBinary
 

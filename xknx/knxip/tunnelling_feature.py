@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import struct
 
-from xknx.exceptions import CouldNotParseKNXIP
-from xknx.management.application_layer_enum import ReturnCode
+from ..exceptions import CouldNotParseKNXIP
+from ..management.application_layer_enum import ReturnCode
 
 from .body import KNXIPBody, KNXIPBodyResponse
 from .error_code import ErrorCode

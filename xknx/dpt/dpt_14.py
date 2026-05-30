@@ -10,7 +10,7 @@ from math import ceil, log10
 import struct
 from typing import cast
 
-from xknx.exceptions import ConversionError
+from ..exceptions import ConversionError
 
 from .dpt import DPTNumeric
 from .payload import DPTArray, DPTBinary

@@ -32,7 +32,7 @@ from __future__ import annotations
 
 from fnmatch import fnmatch
 
-from xknx.exceptions import ConversionError
+from ..exceptions import ConversionError
 
 from .address import GroupAddress, InternalGroupAddress, parse_device_group_address
 

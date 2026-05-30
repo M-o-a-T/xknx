@@ -10,11 +10,11 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
 
-from xknx.dpt.dpt_1 import HeatCool
-from xknx.dpt.dpt_20 import HVACControllerMode, HVACOperationMode, HVACStatus
-from xknx.exceptions import DeviceIllegalValue
-from xknx.remote_value import GroupAddressesType
-from xknx.remote_value.remote_value_climate_mode import (
+from ..dpt.dpt_1 import HeatCool
+from ..dpt.dpt_20 import HVACControllerMode, HVACOperationMode, HVACStatus
+from ..exceptions import DeviceIllegalValue
+from ..remote_value import GroupAddressesType
+from ..remote_value.remote_value_climate_mode import (
     RemoteValueBinaryHeatCool,
     RemoteValueBinaryOperationMode,
     RemoteValueClimateModeBase,
@@ -26,8 +26,8 @@ from xknx.remote_value.remote_value_climate_mode import (
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:
-    from xknx.telegram import Telegram
-    from xknx.xknx import XKNX
+    from ..telegram import Telegram
+    from ..xknx import XKNX
 
 
 class ClimateMode(Device):

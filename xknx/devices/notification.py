@@ -5,15 +5,15 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
-from xknx.dpt import DPTString
-from xknx.remote_value import GroupAddressesType, RemoteValueString
-from xknx.typing import DPTParsable
+from ..dpt import DPTString
+from ..remote_value import GroupAddressesType, RemoteValueString
+from ..typing import DPTParsable
 
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:
-    from xknx.telegram import Telegram
-    from xknx.xknx import XKNX
+    from ..telegram import Telegram
+    from ..xknx import XKNX
 
 
 class Notification(Device):

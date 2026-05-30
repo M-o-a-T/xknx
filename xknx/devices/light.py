@@ -19,9 +19,9 @@ from itertools import chain
 import logging
 from typing import TYPE_CHECKING, Any, cast
 
-from xknx.core import Task
-from xknx.dpt import RGBColor, RGBWColor, XYYColor
-from xknx.remote_value import (
+from ..core import Task
+from ..dpt import RGBColor, RGBWColor, XYYColor
+from ..remote_value import (
     GroupAddressesType,
     RemoteValue,
     RemoteValueColorRGB,
@@ -31,13 +31,13 @@ from xknx.remote_value import (
     RemoteValueScaling,
     RemoteValueSwitch,
 )
-from xknx.remote_value.remote_value import RVCallbackType
+from ..remote_value.remote_value import RVCallbackType
 
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:
-    from xknx.telegram import Telegram
-    from xknx.xknx import XKNX
+    from ..telegram import Telegram
+    from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.log")
 

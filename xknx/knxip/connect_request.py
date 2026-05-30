@@ -6,8 +6,8 @@ Connect requests are used to start a new tunnel connection on a KNX/IP device.
 
 from __future__ import annotations
 
-from xknx.exceptions import CouldNotParseKNXIP
-from xknx.telegram import IndividualAddress
+from ..exceptions import CouldNotParseKNXIP
+from ..telegram import IndividualAddress
 
 from .body import KNXIPBody
 from .hpai import HPAI

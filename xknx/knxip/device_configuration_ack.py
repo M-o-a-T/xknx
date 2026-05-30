@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from xknx.exceptions import CouldNotParseKNXIP
+from ..exceptions import CouldNotParseKNXIP
 
 from .body import KNXIPBodyResponse
 from .error_code import ErrorCode

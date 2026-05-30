@@ -9,16 +9,16 @@ from __future__ import annotations
 from abc import abstractmethod
 from typing import TYPE_CHECKING, Any, TypeVar
 
-from xknx.dpt import (
+from ..dpt import (
     DPTArray,
     DPTBinary,
     DPTHVACContrMode,
     DPTHVACMode,
     DPTHVACStatus,
 )
-from xknx.dpt.dpt_1 import HeatCool
-from xknx.dpt.dpt_20 import HVACControllerMode, HVACOperationMode, HVACStatus
-from xknx.exceptions import ConversionError, CouldNotParseTelegram
+from ..dpt.dpt_1 import HeatCool
+from ..dpt.dpt_20 import HVACControllerMode, HVACOperationMode, HVACStatus
+from ..exceptions import ConversionError, CouldNotParseTelegram
 
 from .remote_value import (
     GroupAddressesType,
@@ -27,7 +27,7 @@ from .remote_value import (
 )
 
 if TYPE_CHECKING:
-    from xknx.xknx import XKNX
+    from ..xknx import XKNX
 
 
 HVACModeT = TypeVar(

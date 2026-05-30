@@ -6,13 +6,13 @@ from collections.abc import Iterator
 import logging
 from typing import TYPE_CHECKING
 
-from xknx.remote_value import GroupAddressesType, RemoteValueSceneNumber
+from ..remote_value import GroupAddressesType, RemoteValueSceneNumber
 
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:
-    from xknx.telegram import Telegram
-    from xknx.xknx import XKNX
+    from ..telegram import Telegram
+    from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.log")
 

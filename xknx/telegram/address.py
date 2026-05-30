@@ -22,8 +22,8 @@ from functools import total_ordering
 from re import compile as re_compile
 from typing import ClassVar, Union
 
-from xknx.exceptions import CouldNotParseAddress
-from xknx.typing import Self
+from ..exceptions import CouldNotParseAddress
+from ..typing import Self
 
 GroupAddressableType = Union["GroupAddress", str, int]
 IndividualAddressableType = Union["IndividualAddress", str, int]

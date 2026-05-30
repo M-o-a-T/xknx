@@ -15,7 +15,7 @@ import logging
 from math import ceil
 from typing import TYPE_CHECKING, Any
 
-from xknx.remote_value import (
+from ..remote_value import (
     GroupAddressesType,
     RemoteValue,
     RemoteValueDptValue1Ucount,
@@ -26,8 +26,8 @@ from xknx.remote_value import (
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:
-    from xknx.telegram import Telegram
-    from xknx.xknx import XKNX
+    from ..telegram import Telegram
+    from ..xknx import XKNX
 
 DEFAULT_TURN_ON_SPEED = 50
 

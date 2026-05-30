@@ -14,19 +14,19 @@ from collections.abc import Callable, Iterator
 import logging
 from typing import TYPE_CHECKING, Generic, TypeVar, Union
 
-from xknx.dpt import DPTArray, DPTBase, DPTBinary
-from xknx.exceptions import ConversionError, CouldNotParseTelegram
-from xknx.telegram import GroupAddress, Telegram
-from xknx.telegram.address import (
+from ..dpt import DPTArray, DPTBase, DPTBinary
+from ..exceptions import ConversionError, CouldNotParseTelegram
+from ..telegram import GroupAddress, Telegram
+from ..telegram.address import (
     DeviceGroupAddress,
     InternalGroupAddress,
     parse_device_group_address,
 )
-from xknx.telegram.apci import GroupValueResponse, GroupValueWrite
+from ..telegram.apci import GroupValueResponse, GroupValueWrite
 
 if TYPE_CHECKING:
-    from xknx.telegram.address import DeviceAddressableType
-    from xknx.xknx import XKNX
+    from ..telegram.address import DeviceAddressableType
+    from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.log")
 
@@ -268,7 +268,7 @@ class RemoteValue(ABC, Generic[ValueT]):
             # pylint: disable=import-outside-toplevel
             # TODO: send a ReadRequest and start a timeout from here instead of ValueReader
             #       cancel timeout form process(); delete ValueReader
-            from xknx.core import ValueReader
+            from ..core import ValueReader
 
             value_reader = ValueReader(self.xknx, self.group_address_state)
             if wait_for_result:

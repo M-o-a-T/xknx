@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from xknx.knxip import HPAI, DisconnectRequest, DisconnectResponse, KNXIPFrame
+from ...knxip import HPAI, DisconnectRequest, DisconnectResponse, KNXIPFrame
 
 from .request_response import RequestResponse
 
 if TYPE_CHECKING:
-    from xknx.io.transport import KNXIPTransport
+    from ...io.transport import KNXIPTransport
 
 
 class Disconnect(RequestResponse):

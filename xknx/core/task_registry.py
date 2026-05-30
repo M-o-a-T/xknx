@@ -9,12 +9,12 @@ from typing import TYPE_CHECKING, Any
 
 import anyio
 
-from xknx.core import XknxConnectionState
+from ..core import XknxConnectionState
 
 AsyncCallbackType = Callable[[], Coroutine[Any, Any, None]]
 
 if TYPE_CHECKING:
-    from xknx import XKNX
+    from . import XKNX
 
 logger = logging.getLogger("xknx.log")
 

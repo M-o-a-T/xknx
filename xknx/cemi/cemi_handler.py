@@ -12,7 +12,7 @@ import anyio
 import logging
 from typing import TYPE_CHECKING
 
-from xknx.exceptions import (
+from ..exceptions import (
     CommunicationError,
     ConfirmationError,
     ConversionError,
@@ -20,15 +20,15 @@ from xknx.exceptions import (
     DataSecureError,
     UnsupportedCEMIMessage,
 )
-from xknx.secure.data_secure import DataSecure, is_data_secure
-from xknx.secure.keyring import Keyring
-from xknx.telegram import IndividualAddress, Telegram, TelegramDirection, tpci
+from ..secure.data_secure import DataSecure, is_data_secure
+from ..secure.keyring import Keyring
+from ..telegram import IndividualAddress, Telegram, TelegramDirection, tpci
 
 from .cemi_frame import CEMIFrame, CEMILData
 from .const import CEMIMessageCode
 
 if TYPE_CHECKING:
-    from xknx.xknx import XKNX
+    from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.cemi")
 data_secure_logger = logging.getLogger("xknx.data_secure")

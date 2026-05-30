@@ -9,14 +9,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, TypeVar
 
-from xknx.dpt import DPTBase, DPTNumeric, DPTString
-from xknx.exceptions import ConversionError
-from xknx.typing import DPTParsable
+from ..dpt import DPTBase, DPTNumeric, DPTString
+from ..exceptions import ConversionError
+from ..typing import DPTParsable
 
 from .remote_value import GroupAddressesType, RemoteValue, RVCallbackType
 
 if TYPE_CHECKING:
-    from xknx.xknx import XKNX
+    from ..xknx import XKNX
 
 ValueT = TypeVar("ValueT")
 

@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 import anyio
 import pytest
 
-from xknx.xknx import XKNX as _XKNX
+from ..xknx import XKNX as _XKNX
 
 if TYPE_CHECKING:
     from typing_extensions import Self

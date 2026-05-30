@@ -12,7 +12,7 @@ import anyio.abc
 import anyio.to_thread
 import ifaddr
 
-from xknx.exceptions import XKNXException
+from ..exceptions import XKNXException
 
 from .const import DEFAULT_MCAST_GRP, DEFAULT_MCAST_PORT
 

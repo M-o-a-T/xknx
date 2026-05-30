@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from enum import IntEnum
 
-from xknx.exceptions import DataSecureError
-from xknx.telegram.tpci import TPCI
+from ..exceptions import DataSecureError
+from ..telegram.tpci import TPCI
 
 from .security_primitives import (
     calculate_message_authentication_code_cbc,

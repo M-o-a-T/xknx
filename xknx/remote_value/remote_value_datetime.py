@@ -6,10 +6,10 @@ DPT 10.001, 11.001 and 19.001
 
 from __future__ import annotations
 
-from xknx.dpt import DPTDate, DPTDateTime, DPTTime
-from xknx.dpt.dpt_10 import KNXTime
-from xknx.dpt.dpt_11 import KNXDate
-from xknx.dpt.dpt_19 import KNXDateTime
+from ..dpt import DPTDate, DPTDateTime, DPTTime
+from ..dpt.dpt_10 import KNXTime
+from ..dpt.dpt_11 import KNXDate
+from ..dpt.dpt_19 import KNXDateTime
 
 from .remote_value import RemoteValue
 

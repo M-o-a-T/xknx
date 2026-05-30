@@ -12,10 +12,10 @@ from collections.abc import AsyncGenerator
 import logging
 from typing import TYPE_CHECKING
 
-from xknx._queue import _Queue
-from xknx.exceptions import XKNXException
-from xknx.io import util
-from xknx.knxip import (
+from .._queue import _Queue
+from ..exceptions import XKNXException
+from ..io import util
+from ..knxip import (
     HPAI,
     SRP,
     DIBServiceFamily,
@@ -27,7 +27,7 @@ from xknx.knxip import (
     SearchResponse,
     SearchResponseExtended,
 )
-from xknx.knxip.dib import (
+from ..knxip.dib import (
     DIB,
     DIBDeviceInformation,
     DIBSecuredServiceFamilies,
@@ -35,12 +35,12 @@ from xknx.knxip.dib import (
     DIBTunnelingInfo,
     TunnelingSlotStatus,
 )
-from xknx.telegram import IndividualAddress
+from ..telegram import IndividualAddress
 
 from .transport import UDPTransport
 
 if TYPE_CHECKING:
-    from xknx.xknx import XKNX
+    from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.log")
 

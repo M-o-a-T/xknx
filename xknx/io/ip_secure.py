@@ -15,14 +15,14 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import (
     X25519PublicKey,
 )
 
-from xknx._future import _Future
-from xknx.exceptions import (
+from .._future import _Future
+from ..exceptions import (
     CommunicationError,
     CouldNotParseKNXIP,
     IPSecureError,
     KNXSecureValidationError,
 )
-from xknx.knxip import (
+from ..knxip import (
     HPAI,
     KNXIPFrame,
     KNXIPServiceType,
@@ -32,8 +32,8 @@ from xknx.knxip import (
     SessionStatus,
     TimerNotify,
 )
-from xknx.knxip.knxip_enum import SecureSessionStatusCode
-from xknx.secure.security_primitives import (
+from ..knxip.knxip_enum import SecureSessionStatusCode
+from ..secure.security_primitives import (
     calculate_message_authentication_code_cbc,
     decrypt_ctr,
     derive_device_authentication_password,
@@ -41,14 +41,14 @@ from xknx.secure.security_primitives import (
     encrypt_data_ctr,
     generate_ecdh_key_pair,
 )
-from xknx.secure.util import bytes_xor, sha256_hash
+from ..secure.util import bytes_xor, sha256_hash
 
 from .const import SESSION_KEEPALIVE_RATE, XKNX_SERIAL_NUMBER
 from .request_response import Authenticate, Session
 from .transport import KNXIPTransport, TCPTransport, UDPTransport
 
 if TYPE_CHECKING:
-    from xknx.xknx import XKNX
+    from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.log")
 knx_logger = logging.getLogger("xknx.knx")

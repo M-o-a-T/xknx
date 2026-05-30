@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from xknx.knxip import KNXIPFrame, SessionAuthenticate, SessionStatus
+from ...knxip import KNXIPFrame, SessionAuthenticate, SessionStatus
 
 from .request_response import RequestResponse
 
 if TYPE_CHECKING:
-    from xknx.io.transport import KNXIPTransport
+    from ...io.transport import KNXIPTransport
 
 
 class Authenticate(RequestResponse):

@@ -13,14 +13,14 @@ from collections.abc import Iterator
 import logging
 from typing import TYPE_CHECKING
 
-from xknx.core import Task
-from xknx.remote_value import GroupAddressesType, RemoteValueSwitch
+from ..core import Task
+from ..remote_value import GroupAddressesType, RemoteValueSwitch
 
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:
-    from xknx.telegram import Telegram
-    from xknx.xknx import XKNX
+    from ..telegram import Telegram
+    from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.log")
 

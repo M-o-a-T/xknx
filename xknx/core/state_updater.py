@@ -9,11 +9,11 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 import anyio
 
-from xknx.core import XknxConnectionState
-from xknx.remote_value import RemoteValue
+from ..core import XknxConnectionState
+from ..remote_value import RemoteValue
 
 if TYPE_CHECKING:
-    from xknx.xknx import XKNX
+    from ..xknx import XKNX
 
 
 logger = logging.getLogger("xknx.state_updater")

@@ -13,15 +13,15 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
-from xknx.dpt import DPTNumeric
-from xknx.remote_value import GroupAddressesType, RemoteValueNumeric
-from xknx.typing import DPTParsable
+from ..dpt import DPTNumeric
+from ..remote_value import GroupAddressesType, RemoteValueNumeric
+from ..typing import DPTParsable
 
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:
-    from xknx.telegram import Telegram
-    from xknx.xknx import XKNX
+    from ..telegram import Telegram
+    from ..xknx import XKNX
 
 
 class NumericValue(Device):

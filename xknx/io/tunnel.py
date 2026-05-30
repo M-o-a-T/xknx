@@ -16,10 +16,10 @@ from typing import TYPE_CHECKING
 
 import anyio
 
-from xknx.cemi import CEMIFrame
-from xknx.core import XknxConnectionState, XknxConnectionType
-from xknx.exceptions import CommunicationError, TunnellingAckError
-from xknx.knxip import (
+from ..cemi import CEMIFrame
+from ..core import XknxConnectionState, XknxConnectionType
+from ..exceptions import CommunicationError, TunnellingAckError
+from ..knxip import (
     HPAI,
     ConnectRequestInformation,
     DisconnectRequest,
@@ -30,7 +30,7 @@ from xknx.knxip import (
     TunnellingAck,
     TunnellingRequest,
 )
-from xknx.telegram import IndividualAddress
+from ..telegram import IndividualAddress
 
 from .const import HEARTBEAT_RATE
 from .gateway_scanner import GatewayDescriptor
@@ -41,7 +41,7 @@ from .self_description import DescriptionQuery
 from .transport import KNXIPTransport, TCPTransport, UDPTransport
 
 if TYPE_CHECKING:
-    from xknx.xknx import XKNX
+    from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.log")
 

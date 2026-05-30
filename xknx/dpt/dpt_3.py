@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from xknx.exceptions import ConversionError
+from ..exceptions import ConversionError
 
 from .dpt import DPTComplex, DPTComplexData
 from .dpt_1 import Step, UpDown

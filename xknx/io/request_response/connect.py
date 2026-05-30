@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from xknx.knxip import (
+from ...knxip import (
     HPAI,
     ConnectRequest,
     ConnectRequestInformation,
@@ -16,7 +16,7 @@ from xknx.knxip import (
 from .request_response import RequestResponse
 
 if TYPE_CHECKING:
-    from xknx.io.transport import KNXIPTransport
+    from ...io.transport import KNXIPTransport
 
 
 class Connect(RequestResponse):

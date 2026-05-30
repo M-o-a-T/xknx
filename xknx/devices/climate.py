@@ -11,8 +11,8 @@ from collections.abc import Iterator
 import logging
 from typing import TYPE_CHECKING, Any
 
-from xknx.devices.fan import FanSpeedMode
-from xknx.remote_value import (
+from ..devices.fan import FanSpeedMode
+from ..remote_value import (
     GroupAddressesType,
     RemoteValue,
     RemoteValueDptValue1Ucount,
@@ -22,15 +22,15 @@ from xknx.remote_value import (
     RemoteValueSwitch,
     RemoteValueTemp,
 )
-from xknx.remote_value.remote_value_setpoint_shift import SetpointShiftMode
+from ..remote_value.remote_value_setpoint_shift import SetpointShiftMode
 
 from .climate_mode import ClimateMode
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:
-    from xknx.telegram import Telegram
-    from xknx.telegram.address import DeviceGroupAddress
-    from xknx.xknx import XKNX
+    from ..telegram import Telegram
+    from ..telegram.address import DeviceGroupAddress
+    from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.log")
 

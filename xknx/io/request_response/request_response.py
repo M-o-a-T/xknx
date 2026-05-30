@@ -10,9 +10,9 @@ import logging
 
 import anyio
 
-from xknx.exceptions import CommunicationError
-from xknx.io.transport import KNXIPTransport
-from xknx.knxip import HPAI, ErrorCode, KNXIPBody, KNXIPBodyResponse, KNXIPFrame
+from ...exceptions import CommunicationError
+from ...io.transport import KNXIPTransport
+from ...knxip import HPAI, ErrorCode, KNXIPBody, KNXIPBodyResponse, KNXIPFrame
 
 logger = logging.getLogger("xknx.log")
 

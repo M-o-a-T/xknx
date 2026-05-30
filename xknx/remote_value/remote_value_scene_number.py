@@ -6,7 +6,7 @@ DPT 17.001.
 
 from __future__ import annotations
 
-from xknx.dpt import DPTSceneNumber
+from ..dpt import DPTSceneNumber
 
 from .remote_value import RemoteValue
 

@@ -9,24 +9,24 @@ import logging
 import time
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
-from xknx.core import Task
-from xknx.dpt.dpt_10 import KNXDay, KNXTime
-from xknx.dpt.dpt_11 import KNXDate
-from xknx.dpt.dpt_19 import KNXDateTime, KNXDayOfWeek
-from xknx.remote_value import (
+from ..core import Task
+from ..dpt.dpt_10 import KNXDay, KNXTime
+from ..dpt.dpt_11 import KNXDate
+from ..dpt.dpt_19 import KNXDateTime, KNXDayOfWeek
+from ..remote_value import (
     GroupAddressesType,
     RemoteValue,
     RemoteValueDate,
     RemoteValueDateTime,
     RemoteValueTime,
 )
-from xknx.typing import Self
+from ..typing import Self
 
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:
-    from xknx.telegram import Telegram
-    from xknx.xknx import XKNX
+    from ..telegram import Telegram
+    from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.log")
 

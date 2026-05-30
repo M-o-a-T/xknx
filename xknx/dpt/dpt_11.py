@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import datetime
 from typing import Any
 
-from xknx.exceptions import ConversionError
+from ..exceptions import ConversionError
 
 from .dpt import DPTComplex, DPTComplexData
 from .payload import DPTArray, DPTBinary

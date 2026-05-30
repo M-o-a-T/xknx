@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import struct
 
-from xknx.exceptions import ConversionError
+from ..exceptions import ConversionError
 
 from .dpt import DPTNumeric
 from .payload import DPTArray, DPTBinary

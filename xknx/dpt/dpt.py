@@ -8,11 +8,14 @@ from dataclasses import dataclass
 from enum import Enum
 from inspect import isabstract
 import struct
-from typing import Any, Generic, TypeVar, cast, final
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast, final
 
 from ..exceptions import ConversionError, CouldNotParseTelegram
-from ..typing import DPTParsable, Self
+from ..typing import DPTParsable
 from .payload import DPTArray, DPTBinary
+
+if TYPE_CHECKING:
+    from ..typing import Self
 
 
 class DPTBase(ABC):

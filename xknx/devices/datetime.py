@@ -20,11 +20,11 @@ from ..remote_value import (
     RemoteValueDateTime,
     RemoteValueTime,
 )
-from ..typing import Self
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:
     from ..telegram import Telegram
+    from ..typing import Self
     from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.log")

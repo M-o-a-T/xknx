@@ -20,10 +20,12 @@ from abc import ABC, abstractmethod
 from enum import Enum
 from functools import total_ordering
 from re import compile as re_compile
-from typing import ClassVar, Union
+from typing import TYPE_CHECKING, ClassVar, Union
 
 from ..exceptions import CouldNotParseAddress
-from ..typing import Self
+
+if TYPE_CHECKING:
+    from ..typing import Self
 
 GroupAddressableType = Union["GroupAddress", str, int]
 IndividualAddressableType = Union["IndividualAddress", str, int]

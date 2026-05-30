@@ -15,9 +15,10 @@ from ..remote_value import RemoteValue
 from ..telegram import Telegram
 from ..telegram.address import DeviceGroupAddress
 from ..telegram.apci import GroupValueRead, GroupValueResponse, GroupValueWrite
-from ..typing import DeviceCallbackType, Self
+from ..typing import DeviceCallbackType
 
 if TYPE_CHECKING:
+    from ..typing import Self
     from ..xknx import XKNX
 
 logger = logging.getLogger("xknx.log")

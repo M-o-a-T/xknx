@@ -1,4 +1,5 @@
-"""Test Secure Group.
+"""
+Test Secure Group.
 
 These tests exercise the secure KNX/IP transport which is not yet supported
 by the ``knxd`` daemon used by the new end-to-end test suite.  They are kept
@@ -11,9 +12,9 @@ pytestmark = pytest.mark.skip(
     reason="Secure KNX/IP needs to be re-tested against a server that supports it."
 )
 
-import anyio
 from unittest.mock import Mock, patch
 
+import anyio
 import pytest
 
 from xknx.cemi import CEMIFrame, CEMILData, CEMIMessageCode

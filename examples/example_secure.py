@@ -1,7 +1,8 @@
 """Example for connecting to a KNX IP Secure Tunnel."""
 
-import anyio
 import logging
+
+import anyio
 
 from xknx import XKNX
 from xknx.io import ConnectionConfig, ConnectionType, SecureConfig

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from ..exceptions import ConversionError
-
 from .dpt_5 import DPTValue1ByteUnsigned
 from .payload import DPTArray, DPTBinary
 

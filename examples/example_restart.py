@@ -1,7 +1,8 @@
 """Example on how to connect to restart a KNX device."""
 
-import anyio
 import sys
+
+import anyio
 
 from xknx import XKNX
 from xknx.management.procedures import dm_restart

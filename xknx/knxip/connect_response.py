@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from ..exceptions import CouldNotParseKNXIP
 from ..telegram import IndividualAddress
-
 from .body import KNXIPBodyResponse
 from .error_code import ErrorCode
 from .hpai import HPAI

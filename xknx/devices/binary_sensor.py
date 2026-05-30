@@ -17,7 +17,6 @@ from typing import TYPE_CHECKING, cast
 from ..core import Task
 from ..remote_value import GroupAddressesType, RemoteValueSwitch
 from ..telegram.apci import GroupValueWrite
-
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:

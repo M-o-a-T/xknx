@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 from ..dpt import DPTString
 from ..remote_value import GroupAddressesType, RemoteValueString
 from ..typing import DPTParsable
-
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:

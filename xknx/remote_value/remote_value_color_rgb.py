@@ -7,7 +7,6 @@ DPT 232.600.
 from __future__ import annotations
 
 from ..dpt import DPTColorRGB, RGBColor
-
 from .remote_value import RemoteValue
 
 

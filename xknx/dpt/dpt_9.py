@@ -7,7 +7,6 @@ They correspond to the the following KDN DPT 9 class.
 from __future__ import annotations
 
 from ..exceptions import ConversionError
-
 from .dpt import DPTNumeric
 from .payload import DPTArray, DPTBinary
 

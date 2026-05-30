@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ...knxip import KNXIPFrame, SessionRequest, SessionResponse
-
 from .request_response import RequestResponse
 
 if TYPE_CHECKING:

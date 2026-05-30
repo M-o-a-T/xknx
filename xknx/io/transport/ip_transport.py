@@ -8,10 +8,10 @@ object receive stream.
 
 from __future__ import annotations
 
-import logging
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
+import logging
 from typing import TYPE_CHECKING
 
 import anyio
@@ -20,7 +20,6 @@ from anyio.streams.memory import (
     MemoryObjectSendStream,
 )
 
-from ...exceptions import CommunicationError
 from ...knxip import HPAI, KNXIPFrame, KNXIPServiceType
 
 if TYPE_CHECKING:
@@ -34,7 +33,8 @@ FrameItem = tuple[KNXIPFrame, HPAI]
 
 
 class KNXIPTransport(ABC):
-    """Abstract base class for KNX/IP transports.
+    """
+    Abstract base class for KNX/IP transports.
 
     Lifecycle:
 
@@ -80,7 +80,8 @@ class KNXIPTransport(ABC):
         service_types: Iterable[KNXIPServiceType] | None = None,
         max_buffer_size: int = 32,
     ) -> AsyncIterator[MemoryObjectReceiveStream[FrameItem]]:
-        """Yield a receive stream for incoming KNX/IP frames.
+        """
+        Yield a receive stream for incoming KNX/IP frames.
 
         :param service_types: iterable of accepted service types or ``None``
             to receive every dispatched frame.

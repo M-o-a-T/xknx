@@ -7,7 +7,6 @@ DPT 9.001.
 from __future__ import annotations
 
 from ..dpt import DPTTemperature
-
 from .remote_value import RemoteValue
 
 

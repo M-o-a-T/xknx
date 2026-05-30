@@ -4,13 +4,12 @@ This module contains an awaitable value.
 
 from __future__ import annotations
 
-import anyio
 from concurrent.futures import CancelledError
+from typing import TYPE_CHECKING, Any, TypeVar
 
+import anyio
 import attr
 import outcome
-
-from typing import TYPE_CHECKING, Any, TypeVar
 
 if TYPE_CHECKING:
     from anyio.abc import CancelScope
@@ -22,7 +21,8 @@ T = TypeVar("T")
 
 @attr.s
 class _Future:
-    """Something anyio-compatible that looks like a Future.
+    """
+    Something anyio-compatible that looks like a Future.
 
     Note that the value can only be read once.
     """
@@ -52,7 +52,8 @@ class _Future:
     done = is_set
 
     def cancel(self) -> None:
-        """Send a cancelation to the recipient.
+        """
+        Send a cancelation to the recipient.
 
         TODO: Trio can't do that cleanly.
         """
@@ -61,7 +62,8 @@ class _Future:
         self.set_error(CancelledError())
 
     async def wait(self) -> None:
-        """Block until the value is set.
+        """
+        Block until the value is set.
 
         If it's already set, then this method returns immediately.
 
@@ -70,7 +72,8 @@ class _Future:
         await self.event.wait()
 
     async def get(self) -> Any:
-        """Block until the value is set, then return it.
+        """
+        Block until the value is set, then return it.
 
         If it's already set, then this method returns immediately.
 

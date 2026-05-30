@@ -1,7 +1,8 @@
 """Example for sending generic telegrams to the KNX bus."""
 
-import anyio
 import logging
+
+import anyio
 
 from xknx import XKNX
 from xknx.tools import group_value_response, group_value_write

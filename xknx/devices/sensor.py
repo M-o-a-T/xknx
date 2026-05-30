@@ -19,7 +19,6 @@ from ..remote_value import (
     RemoteValueSensor,
 )
 from ..typing import DPTParsable
-
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:

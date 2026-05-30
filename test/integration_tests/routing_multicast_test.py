@@ -1,9 +1,9 @@
 """Tests for KNX/IP routing indications using multicast."""
 
-import anyio
 from typing import Final
 from unittest.mock import Mock
 
+import anyio
 import pytest
 
 from xknx import XKNX

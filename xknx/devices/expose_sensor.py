@@ -26,7 +26,6 @@ from ..remote_value import (
 )
 from ..telegram import TelegramDirection
 from ..typing import DPTParsable
-
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:

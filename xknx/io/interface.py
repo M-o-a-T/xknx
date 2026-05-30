@@ -12,7 +12,6 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 
 from ..cemi import CEMIFrame
-
 from .transport.ip_transport import KNXIPTransport
 
 CEMIBytesCallbackType = Callable[[bytes], None]

@@ -14,7 +14,6 @@ import struct
 
 from ..exceptions import CouldNotParseKNXIP
 from ..management.application_layer_enum import ReturnCode
-
 from .body import KNXIPBody, KNXIPBodyResponse
 from .error_code import ErrorCode
 from .knxip_enum import KNXIPServiceType, TunnellingFeatureType

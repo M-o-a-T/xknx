@@ -1,4 +1,5 @@
-"""Unit test for the KNX/IP transport base class.
+"""
+Unit test for the KNX/IP transport base class.
 
 After the asyncio→anyio refactor, frames are dispatched through async
 ``filter`` streams rather than through callback objects.  This test

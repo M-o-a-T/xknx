@@ -12,7 +12,6 @@ from ...knxip import (
     ConnectResponseData,
     KNXIPFrame,
 )
-
 from .request_response import RequestResponse
 
 if TYPE_CHECKING:

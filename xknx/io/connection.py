@@ -8,7 +8,6 @@ from typing import Any
 
 from ..secure import Keyring
 from ..telegram.address import IndividualAddress, IndividualAddressableType
-
 from .const import DEFAULT_MCAST_GRP, DEFAULT_MCAST_PORT
 from .gateway_scanner import GatewayScanFilter
 

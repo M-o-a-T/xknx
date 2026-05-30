@@ -16,9 +16,10 @@ Please join XKNX on Discord (https://discord.gg/EuAQDXU) and chat with JohanElmi
 specific questions.
 """
 
-import anyio
 import re
 import sys
+
+import anyio
 
 from xknx.devices import Device
 

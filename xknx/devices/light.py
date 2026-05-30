@@ -32,7 +32,6 @@ from ..remote_value import (
     RemoteValueSwitch,
 )
 from ..remote_value.remote_value import RVCallbackType
-
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:

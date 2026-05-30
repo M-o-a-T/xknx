@@ -1,4 +1,5 @@
-"""An anyio-based queue with a ``task_done()``/``join()`` interface.
+"""
+An anyio-based queue with a ``task_done()``/``join()`` interface.
 
 Roughly mirrors :class:`asyncio.Queue` so existing call sites need minimal changes.
 """

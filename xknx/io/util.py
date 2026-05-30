@@ -13,7 +13,6 @@ import anyio.to_thread
 import ifaddr
 
 from ..exceptions import XKNXException
-
 from .const import DEFAULT_MCAST_GRP, DEFAULT_MCAST_PORT
 
 logger = logging.getLogger("xknx.log")

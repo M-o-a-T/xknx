@@ -21,7 +21,6 @@ from ..remote_value import (
     RemoteValueTime,
 )
 from ..typing import Self
-
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:

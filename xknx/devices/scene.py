@@ -7,7 +7,6 @@ import logging
 from typing import TYPE_CHECKING
 
 from ..remote_value import GroupAddressesType, RemoteValueSceneNumber
-
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:

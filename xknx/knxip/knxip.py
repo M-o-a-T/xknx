@@ -8,7 +8,6 @@ Depending on the service_type_ident different types of body classes are instanti
 from __future__ import annotations
 
 from ..exceptions import CouldNotParseKNXIP, IncompleteKNXIPFrame
-
 from .body import KNXIPBody
 from .connect_request import ConnectRequest
 from .connect_response import ConnectResponse

@@ -22,7 +22,6 @@ from ..remote_value.remote_value_climate_mode import (
     RemoteValueHVACStatus,
     RemoteValueOperationMode,
 )
-
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:

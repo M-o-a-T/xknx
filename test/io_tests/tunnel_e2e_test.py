@@ -1,4 +1,5 @@
-"""End-to-end tests for KNX/IP UDP tunnelling against a real ``knxd`` daemon.
+"""
+End-to-end tests for KNX/IP UDP tunnelling against a real ``knxd`` daemon.
 
 These tests intentionally avoid mocking and exercise the actual transport
 and protocol code paths against a locally spawned ``knxd`` process.
@@ -116,7 +117,7 @@ async def test_tunnel_underlying_objects_use_xknx_taskgroup(
         assert isinstance(tunnel, UDPTunnel)
         # Yield multiple times to let start_soon tasks run (Trio needs more than one checkpoint).
         for _ in range(5):
-            await anyio.sleep(0)
+            await anyio.lowlevel.checkpoint()
         # Heartbeat scope is set up via xknx.tg.start_soon
         assert tunnel._heartbeat_scope is not None
         # Listener scope is set up via xknx.tg.start_soon

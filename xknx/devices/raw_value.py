@@ -14,7 +14,6 @@ from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
 from ..remote_value import GroupAddressesType, RemoteValueRaw
-
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:

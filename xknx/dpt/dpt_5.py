@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from ..exceptions import ConversionError
-
 from .dpt import DPTNumeric
 from .payload import DPTArray, DPTBinary
 

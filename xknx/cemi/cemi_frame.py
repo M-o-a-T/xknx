@@ -21,7 +21,6 @@ from ..profile.const import ResourceObjectType, ResourcePropertyId
 from ..telegram import GroupAddress, IndividualAddress, Telegram
 from ..telegram.apci import APCI
 from ..telegram.tpci import TPCI, TDataBroadcast
-
 from .const import CEMIErrorCode, CEMIFlags, CEMIMessageCode
 
 

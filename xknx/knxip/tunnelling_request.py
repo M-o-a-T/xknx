@@ -7,7 +7,6 @@ Tunnelling requests are used to transmit a KNX telegram within an existing KNX t
 from __future__ import annotations
 
 from ..exceptions import CouldNotParseKNXIP
-
 from .body import KNXIPBody
 from .knxip_enum import KNXIPServiceType
 

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-import anyio
 from collections.abc import Callable
 from datetime import datetime
 from functools import partial
 import logging
+
+import anyio
 
 from ..core.connection_state import XknxConnectionState, XknxConnectionType
 from ..typing import ConnectionChangeCallbackType

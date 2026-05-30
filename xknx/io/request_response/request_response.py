@@ -18,7 +18,8 @@ logger = logging.getLogger("xknx.log")
 
 
 class RequestResponse:
-    """Send a KNX/IP request and wait for the matching response.
+    """
+    Send a KNX/IP request and wait for the matching response.
 
     Receives via :meth:`KNXIPTransport.filter` rather than via callbacks.
     """

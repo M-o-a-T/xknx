@@ -153,6 +153,10 @@ combine-as-imports = true
 "test/*" = [
   "RUF012",
   "SLF",    # private member access
+  "B018",   # unnecessary access
+  "ANN",
+  "E402",
+  "D",
 ] # Mutable class attributes should be annotated with `typing.ClassVar`
 
 [tool.ruff.lint.flake8-builtins]

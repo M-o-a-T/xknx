@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING
 
 from ...io.const import CONNECTIONSTATE_REQUEST_TIMEOUT
 from ...knxip import HPAI, ConnectionStateRequest, ConnectionStateResponse, KNXIPFrame
-
 from .request_response import RequestResponse
 
 if TYPE_CHECKING:

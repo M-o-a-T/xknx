@@ -10,9 +10,10 @@ The module will
 
 from __future__ import annotations
 
-import anyio
 import logging
 from typing import TYPE_CHECKING
+
+import anyio
 
 from ..telegram import Telegram
 from ..telegram.address import GroupAddress, InternalGroupAddress

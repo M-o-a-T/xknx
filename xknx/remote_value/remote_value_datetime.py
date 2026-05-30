@@ -10,7 +10,6 @@ from ..dpt import DPTDate, DPTDateTime, DPTTime
 from ..dpt.dpt_10 import KNXTime
 from ..dpt.dpt_11 import KNXDate
 from ..dpt.dpt_19 import KNXDateTime
-
 from .remote_value import RemoteValue
 
 

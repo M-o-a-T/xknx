@@ -1,4 +1,5 @@
-"""Ad-hoc task-group / cancel-scope shims for test code.
+"""
+Ad-hoc task-group / cancel-scope shims for test code.
 
 These mimic the relevant parts of :class:`anyio.abc.TaskGroup` and
 :class:`anyio.CancelScope` while operating directly on the running
@@ -9,8 +10,8 @@ unhandled exceptions from spawned tasks are logged, not propagated.
 from __future__ import annotations
 
 import asyncio
-import logging
 from collections.abc import Awaitable, Callable, Coroutine
+import logging
 from typing import Any
 
 logger = logging.getLogger("xknx.log")
@@ -29,7 +30,8 @@ class AdHocCancelScope:
 
 
 class AdHocTaskGroup:
-    """Lightweight task-group shim usable outside an ``async with`` block.
+    """
+    Lightweight task-group shim usable outside an ``async with`` block.
 
     Tests frequently instantiate :class:`xknx._test.XKNX` synchronously and
     expect background tasks (telegram queue, state updater, etc.) to still

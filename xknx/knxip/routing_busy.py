@@ -7,7 +7,6 @@ RoutingBusy frames are used for flow control.
 from __future__ import annotations
 
 from ..exceptions import CouldNotParseKNXIP
-
 from .body import KNXIPBody
 from .knxip_enum import KNXIPServiceType
 

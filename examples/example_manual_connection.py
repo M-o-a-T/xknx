@@ -1,8 +1,9 @@
 """Example for connecting to a specific KNX interface."""
 
-import anyio
 import logging
 import time
+
+import anyio
 
 from xknx import XKNX
 from xknx.io import ConnectionConfig, ConnectionType

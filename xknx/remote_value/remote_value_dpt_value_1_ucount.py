@@ -7,7 +7,6 @@ DPT 5.010.
 from __future__ import annotations
 
 from ..dpt import DPTValue1Ucount
-
 from .remote_value import RemoteValue
 
 

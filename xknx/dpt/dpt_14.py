@@ -11,7 +11,6 @@ import struct
 from typing import cast
 
 from ..exceptions import ConversionError
-
 from .dpt import DPTNumeric
 from .payload import DPTArray, DPTBinary
 

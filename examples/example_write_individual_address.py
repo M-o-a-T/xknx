@@ -1,7 +1,8 @@
 """Example for writing an individual address to a KNX device."""
 
-import anyio
 import sys
+
+import anyio
 
 from xknx import XKNX
 from xknx.management import procedures

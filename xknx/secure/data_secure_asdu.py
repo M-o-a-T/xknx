@@ -6,7 +6,6 @@ from enum import IntEnum
 
 from ..exceptions import DataSecureError
 from ..telegram.tpci import TPCI
-
 from .security_primitives import (
     calculate_message_authentication_code_cbc,
     decrypt_ctr,

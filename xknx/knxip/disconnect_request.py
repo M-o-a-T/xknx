@@ -7,7 +7,6 @@ Disconnect requests are used to disconnect a tunnel from a KNX/IP device.
 from __future__ import annotations
 
 from ..exceptions import CouldNotParseKNXIP
-
 from .body import KNXIPBody
 from .hpai import HPAI
 from .knxip_enum import KNXIPServiceType

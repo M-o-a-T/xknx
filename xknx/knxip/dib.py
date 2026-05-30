@@ -19,7 +19,6 @@ from typing import NamedTuple, final
 
 from ..exceptions import CouldNotParseKNXIP
 from ..telegram import IndividualAddress
-
 from .knxip_enum import DIBServiceFamily, DIBTypeCode, KNXMedium
 
 DIB_HEADER_LENGTH = 2  # structure length and description type code

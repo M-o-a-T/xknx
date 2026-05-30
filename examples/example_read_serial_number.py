@@ -1,7 +1,8 @@
 """Example for reading the serial number of a KNX device."""
 
-import anyio
 import sys
+
+import anyio
 
 from xknx import XKNX
 from xknx.management import procedures

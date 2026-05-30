@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 from copy import copy
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 import logging
 import time
 
@@ -13,7 +13,6 @@ from ..cemi import CEMILData
 from ..exceptions import DataSecureError
 from ..telegram.address import GroupAddress, IndividualAddress
 from ..telegram.apci import APCI, SecureAPDU
-
 from .data_secure_asdu import (
     SecureData,
     SecurityAlgorithmIdentifier,
@@ -68,7 +67,7 @@ class DataSecure:
 
         if not 0 < self._sequence_number_sending < 0xFFFFFFFFFFFF:
             _local_time_info = (
-                f" Local time not set properly? {datetime.now(timezone.utc).isoformat()}"
+                f" Local time not set properly? {datetime.now(UTC).isoformat()}"
                 if not last_sequence_number_sending
                 else ""
             )

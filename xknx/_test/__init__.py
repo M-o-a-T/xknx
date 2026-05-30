@@ -1,4 +1,5 @@
-"""Test-only utilities for :mod:`xknx`.
+"""
+Test-only utilities for :mod:`xknx`.
 
 This package is for use by the xknx test suite (and third-party test code
 that wants to mimic its style). It is **not** part of the public API and

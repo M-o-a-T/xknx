@@ -8,9 +8,10 @@ can be a remote server when using IP tunnelling or a local server when using IP 
 
 from __future__ import annotations
 
-import anyio
 import logging
 from typing import TYPE_CHECKING
+
+import anyio
 
 from ..exceptions import (
     CommunicationError,
@@ -23,7 +24,6 @@ from ..exceptions import (
 from ..secure.data_secure import DataSecure, is_data_secure
 from ..secure.keyring import Keyring
 from ..telegram import IndividualAddress, Telegram, TelegramDirection, tpci
-
 from .cemi_frame import CEMIFrame, CEMILData
 from .const import CEMIMessageCode
 

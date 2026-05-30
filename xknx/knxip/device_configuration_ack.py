@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from ..exceptions import CouldNotParseKNXIP
-
 from .body import KNXIPBodyResponse
 from .error_code import ErrorCode
 from .knxip_enum import KNXIPServiceType

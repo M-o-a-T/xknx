@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Final
 
 from ..exceptions import CouldNotParseKNXIP, IncompleteKNXIPFrame
-
 from .body import KNXIPBody
 from .knxip_enum import KNXIPServiceType
 

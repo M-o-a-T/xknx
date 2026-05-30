@@ -23,7 +23,6 @@ from ..remote_value import (
     RemoteValueTemp,
 )
 from ..remote_value.remote_value_setpoint_shift import SetpointShiftMode
-
 from .climate_mode import ClimateMode
 from .device import Device, DeviceCallbackType
 

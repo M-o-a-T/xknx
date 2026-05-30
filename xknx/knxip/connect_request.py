@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from ..exceptions import CouldNotParseKNXIP
 from ..telegram import IndividualAddress
-
 from .body import KNXIPBody
 from .hpai import HPAI
 from .knxip_enum import ConnectRequestType, KNXIPServiceType, TunnellingLayer

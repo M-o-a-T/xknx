@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING
 
 from ..dpt import DPTArray, DPTBinary
 from ..exceptions import ConversionError, CouldNotParseTelegram
-
 from .remote_value import GroupAddressesType, RemoteValue, RVCallbackType
 
 if TYPE_CHECKING:

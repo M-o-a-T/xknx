@@ -10,10 +10,11 @@ It provides functionality for
 
 from __future__ import annotations
 
-import anyio
 from collections.abc import Iterator
 import logging
 from typing import TYPE_CHECKING, Any, Final
+
+import anyio
 
 from ..core import Task
 from ..remote_value import (
@@ -24,7 +25,6 @@ from ..remote_value import (
     RemoteValueSwitch,
     RemoteValueUpDown,
 )
-
 from .device import Device, DeviceCallbackType
 from .travelcalculator import TravelCalculator, TravelStatus
 

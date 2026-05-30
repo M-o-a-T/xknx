@@ -8,7 +8,6 @@ import datetime
 from typing import Any
 
 from ..exceptions import ConversionError
-
 from .dpt import DPTComplex, DPTComplexData
 from .payload import DPTArray, DPTBinary
 

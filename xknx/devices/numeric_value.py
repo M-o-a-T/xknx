@@ -16,7 +16,6 @@ from typing import TYPE_CHECKING
 from ..dpt import DPTNumeric
 from ..remote_value import GroupAddressesType, RemoteValueNumeric
 from ..typing import DPTParsable
-
 from .device import Device, DeviceCallbackType
 
 if TYPE_CHECKING:

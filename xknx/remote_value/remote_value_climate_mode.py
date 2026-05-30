@@ -19,7 +19,6 @@ from ..dpt import (
 from ..dpt.dpt_1 import HeatCool
 from ..dpt.dpt_20 import HVACControllerMode, HVACOperationMode, HVACStatus
 from ..exceptions import ConversionError, CouldNotParseTelegram
-
 from .remote_value import (
     GroupAddressesType,
     RemoteValue,

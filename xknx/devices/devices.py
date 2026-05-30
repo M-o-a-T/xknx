@@ -6,13 +6,13 @@ More or less an array with devices. Adds some search functionality to find devic
 
 from __future__ import annotations
 
-import anyio
 from collections.abc import Iterator
+
+import anyio
 
 from ..telegram import Telegram
 from ..telegram.address import DeviceGroupAddress, GroupAddress, InternalGroupAddress
 from ..typing import DeviceCallbackType
-
 from .device import Device
 
 

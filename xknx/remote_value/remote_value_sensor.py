@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, TypeVar
 from ..dpt import DPTBase, DPTNumeric, DPTString
 from ..exceptions import ConversionError
 from ..typing import DPTParsable
-
 from .remote_value import GroupAddressesType, RemoteValue, RVCallbackType
 
 if TYPE_CHECKING:

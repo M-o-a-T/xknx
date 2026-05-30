@@ -1,9 +1,9 @@
 """Tests for KNX Data Secure."""
 
-import anyio
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import anyio
 import pytest
 
 from xknx import XKNX
@@ -107,13 +107,11 @@ class TestDataSecure:
         )
 
         async with anyio.create_task_group() as send_tg:
-            send_tg.start_soon(
-                self.xknx.cemi_handler.send_telegram, test_telegram
-            )
+            send_tg.start_soon(self.xknx.cemi_handler.send_telegram, test_telegram)
             # Yield twice: Trio needs two checkpoints before a start_soon task runs
             # to its first await (one to enter the task, one to let it proceed to await).
-            await anyio.sleep(0)
-            await anyio.sleep(0)
+            await anyio.lowlevel.checkpoint()
+            await anyio.lowlevel.checkpoint()
             # Frame is passed to DataSecure class. Encryption is not tested here.
             mock_ds_outgoing_cemi.assert_called_once()
             assert isinstance(

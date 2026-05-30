@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-import anyio
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Generator
 from contextlib import asynccontextmanager
 import logging
 import time
 from typing import TYPE_CHECKING
 
+import anyio
+
 from .._future import _Future
+from .._queue import _Queue
 from ..exceptions import (
     CommunicationError,
     ConfirmationError,
@@ -17,7 +19,6 @@ from ..exceptions import (
     ManagementConnectionRefused,
     ManagementConnectionTimeout,
 )
-from .._queue import _Queue
 from ..telegram import GroupAddress, IndividualAddress, Telegram
 from ..telegram.apci import APCI
 from ..telegram.tpci import (
@@ -166,8 +167,7 @@ class BroadcastContext:
         self.queue: _Queue[Telegram] = _Queue()
 
     async def receive(self) -> AsyncGenerator[Telegram, None]:
-        """Yield telegrams from the broadcast context indefinitely.
-        """
+        """Yield telegrams from the broadcast context indefinitely."""
         while True:
             try:
                 yield await self.queue.get()

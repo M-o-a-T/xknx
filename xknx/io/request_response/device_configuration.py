@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ...knxip import DeviceConfigurationAck, DeviceConfigurationRequest, KNXIPFrame
-
 from .request_response import RequestResponse
 
 if TYPE_CHECKING:
@@ -30,7 +29,9 @@ class DeviceConfiguration(RequestResponse):
 
     async def send_request(self) -> None:
         """Build knxipframe (within derived class) and send via UDP."""
-        await self.transport.send(self.create_knxipframe(), addr=self.data_endpoint_addr)
+        await self.transport.send(
+            self.create_knxipframe(), addr=self.data_endpoint_addr
+        )
 
     def create_knxipframe(self) -> KNXIPFrame:
         """Create KNX/IP Frame object to be sent to device."""

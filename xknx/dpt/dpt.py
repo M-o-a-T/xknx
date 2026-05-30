@@ -12,7 +12,6 @@ from typing import Any, Generic, TypeVar, cast, final
 
 from ..exceptions import ConversionError, CouldNotParseTelegram
 from ..typing import DPTParsable, Self
-
 from .payload import DPTArray, DPTBinary
 
 
@@ -270,7 +269,7 @@ class DPTStructIntMixin:
         raw = cls.validate_payload(payload)  # type: ignore[attr-defined]
 
         try:
-            return struct.unpack(cls._struct_format, bytes(raw))[0]  # type: ignore[no-any-return]
+            return struct.unpack(cls._struct_format, bytes(raw))[0]
         except struct.error as err:
             raise ConversionError(f"Could not parse {cls.dpt_name()}", raw=raw) from err  # type: ignore[attr-defined]
 
@@ -397,7 +396,7 @@ class DPTComplex(DPTBase, Generic[_ComplexDataT]):
         try:
             if isinstance(value, cls.data_type):
                 return cls._to_knx(value)
-            return cls._to_knx(cls.data_type.from_dict(value))  # type: ignore[arg-type]
+            return cls._to_knx(cls.data_type.from_dict(value))
         except (ValueError, TypeError, AttributeError, ConversionError) as err:
             raise ConversionError(
                 f"Could not serialize {cls.dpt_name()}: {err}", value=value

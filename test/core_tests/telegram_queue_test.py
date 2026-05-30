@@ -1,8 +1,8 @@
 """Unit test for telegram received callback."""
 
-import anyio
 from unittest.mock import AsyncMock, MagicMock, Mock, call, patch
 
+import anyio
 import pytest
 
 from xknx._test import XKNX
@@ -127,7 +127,9 @@ class TestTelegramQueue:
         await xknx.telegram_queue.process_telegram_outgoing(telegram)
         telegram_received_cb.assert_called_once_with(telegram)
 
-    async def test_register_with_outgoing_telegrams_does_not_trigger(self, xknx: XKNX) -> None:
+    async def test_register_with_outgoing_telegrams_does_not_trigger(
+        self, xknx: XKNX
+    ) -> None:
         """Test telegram_received_callback with outgoing telegrams."""
         xknx.cemi_handler = AsyncMock()
         telegram_received_cb = Mock()
@@ -166,7 +168,9 @@ class TestTelegramQueue:
     # TEST PROCESS
     #
     @patch("xknx.devices.Devices.devices_by_group_address")
-    async def test_process_to_device(self, devices_by_ga_mock: Mock, xknx: XKNX) -> None:
+    async def test_process_to_device(
+        self, devices_by_ga_mock: Mock, xknx: XKNX
+    ) -> None:
         """Test process_telegram_incoming for forwarding telegram to a device."""
 
         test_device = Mock()
@@ -182,7 +186,9 @@ class TestTelegramQueue:
         test_device.process.assert_called_once_with(telegram)
 
     @patch("xknx.devices.Devices.process")
-    async def test_process_to_callback(self, devices_process: MagicMock, xknx: XKNX) -> None:
+    async def test_process_to_callback(
+        self, devices_process: MagicMock, xknx: XKNX
+    ) -> None:
         """Test process_telegram_incoming with callback."""
         telegram_received_cb = Mock()
 
@@ -394,7 +400,9 @@ class TestTelegramQueue:
     @patch("logging.Logger.exception")
     @patch("xknx.xknx.Devices.process", side_effect=Exception)
     async def test_process_raising(
-        self, process_mock: MagicMock, logging_exception_mock: MagicMock,
+        self,
+        process_mock: MagicMock,
+        logging_exception_mock: MagicMock,
         xknx: XKNX,
     ) -> None:
         """Test unexpected exception handling in telegram queues."""
@@ -480,7 +488,9 @@ class TestTelegramQueue:
         ],
     )
     def test_data_secure_group_key_issue_callback(
-        self, raw_cemi_data_secure: bytes, should_callback_called: bool,
+        self,
+        raw_cemi_data_secure: bytes,
+        should_callback_called: bool,
     ) -> None:
         """Test incoming undecodable DataSecure Telegram callback."""
         xknx = XKNX()

@@ -112,7 +112,8 @@ def test_set() -> None:
 @patch("logging.Logger.warning")
 @patch("logging.Logger.debug")
 def test_set_invalid(
-    logger_debug_mock: Mock, logger_warning_mock: Mock,
+    logger_debug_mock: Mock,
+    logger_warning_mock: Mock,
 ) -> None:
     """Test set invalid dpts."""
     xknx = TestXKNX()

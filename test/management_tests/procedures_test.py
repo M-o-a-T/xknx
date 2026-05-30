@@ -3,7 +3,6 @@
 from unittest.mock import AsyncMock, call
 
 import anyio
-import pytest
 
 from xknx._test import XKNX
 from xknx.exceptions import ManagementConnectionError
@@ -21,7 +20,7 @@ from xknx.telegram import (
 from ..conftest import EventLoopClockAdvancer, spawn
 
 
-async def test_dm_restart(xknx:XKNX) -> None:
+async def test_dm_restart(xknx: XKNX) -> None:
     """Test dm_restart."""
     xknx.cemi_handler = AsyncMock()
     individual_address = IndividualAddress("4.0.10")
@@ -124,7 +123,9 @@ async def test_nm_individual_address_check_refused(
     assert task.result
 
 
-async def test_nm_individual_address_read(time_travel: EventLoopClockAdvancer, xknx:XKNX) -> None:
+async def test_nm_individual_address_read(
+    time_travel: EventLoopClockAdvancer, xknx: XKNX
+) -> None:
     """Test nm_individual_address_read."""
     _timeout = 2
     xknx.cemi_handler = AsyncMock()
@@ -203,8 +204,9 @@ async def test_nm_individual_address_read_multiple(
     assert isinstance(task.error, ManagementConnectionError)
 
 
-async def test_nm_individual_address_write(time_travel: EventLoopClockAdvancer,
-                                           xknx:XKNX) -> None:
+async def test_nm_individual_address_write(
+    time_travel: EventLoopClockAdvancer, xknx: XKNX
+) -> None:
     """Test nm_individual_address_write."""
     xknx.cemi_handler = AsyncMock()
     individual_address_old = IndividualAddress("15.15.255")
@@ -291,7 +293,7 @@ async def test_nm_individual_address_write(time_travel: EventLoopClockAdvancer,
 
 async def test_nm_individual_address_write_two_devices_in_programming_mode(
     time_travel: EventLoopClockAdvancer,
-    xknx:XKNX,
+    xknx: XKNX,
 ) -> None:
     """Test nm_individual_address_write."""
     xknx.cemi_handler = AsyncMock()
@@ -348,7 +350,7 @@ async def test_nm_individual_address_write_two_devices_in_programming_mode(
 
 async def test_nm_individual_address_write_no_device_programming_mode(
     time_travel: EventLoopClockAdvancer,
-    xknx:XKNX,
+    xknx: XKNX,
 ) -> None:
     """Test nm_individual_address_write."""
     xknx.cemi_handler = AsyncMock()
@@ -402,7 +404,7 @@ async def test_nm_individual_address_write_no_device_programming_mode(
 
 async def test_nm_individual_address_write_address_found(
     time_travel: EventLoopClockAdvancer,
-    xknx:XKNX,
+    xknx: XKNX,
 ) -> None:
     """Test nm_individual_address_write."""
     xknx.cemi_handler = AsyncMock()
@@ -466,16 +468,14 @@ async def test_nm_individual_address_write_address_found(
         # second request times out - no device in programming mode
         await time_travel(3)
 
-    assert task.error is not None and isinstance(
-        task.error, ManagementConnectionError
-    )
+    assert task.error is not None and isinstance(task.error, ManagementConnectionError)
     assert "No device in programming mode" in str(task.error)
     assert len(xknx.cemi_handler.send_telegram.call_args_list) == 5
 
 
 async def test_nm_individual_address_write_programming_failed(
     time_travel: EventLoopClockAdvancer,
-    xknx:XKNX,
+    xknx: XKNX,
 ) -> None:
     """Test nm_individual_address_write."""
     xknx.cemi_handler = AsyncMock()
@@ -541,14 +541,12 @@ async def test_nm_individual_address_write_programming_failed(
         call(disconnect),
     ]
 
-    assert task.error is not None and isinstance(
-        task.error, ManagementConnectionError
-    )
+    assert task.error is not None and isinstance(task.error, ManagementConnectionError)
 
 
 async def test_nm_individual_address_write_address_found_other_in_programming_mode(
     time_travel: EventLoopClockAdvancer,
-    xknx:XKNX,
+    xknx: XKNX,
 ) -> None:
     """Test nm_individual_address_write."""
     xknx.cemi_handler = AsyncMock()
@@ -617,14 +615,12 @@ async def test_nm_individual_address_write_address_found_other_in_programming_mo
             call(individual_address_read),
         ]
 
-    assert task.error is not None and isinstance(
-        task.error, ManagementConnectionError
-    )
+    assert task.error is not None and isinstance(task.error, ManagementConnectionError)
 
 
 async def test_nm_individual_address_serial_number_read(
     time_travel: EventLoopClockAdvancer,
-    xknx:XKNX,
+    xknx: XKNX,
 ) -> None:
     """Test nm_individual_address_serial_number_read."""
 
@@ -664,7 +660,7 @@ async def test_nm_individual_address_serial_number_read(
 
 async def test_nm_individual_address_serial_number_read_fail(
     time_travel: EventLoopClockAdvancer,
-    xknx:XKNX,
+    xknx: XKNX,
 ) -> None:
     """Test nm_individual_address_serial_number_read."""
 
@@ -695,7 +691,7 @@ async def test_nm_individual_address_serial_number_read_fail(
 
 async def test_nm_individual_address_serial_number_write(
     time_travel: EventLoopClockAdvancer,
-    xknx:XKNX,
+    xknx: XKNX,
 ) -> None:
     """Test nm_individual_address_serial_number_write."""
 
@@ -742,7 +738,7 @@ async def test_nm_individual_address_serial_number_write(
 
 async def test_nm_individual_address_serial_number_write_fail_no_response(
     time_travel: EventLoopClockAdvancer,
-    xknx:XKNX,
+    xknx: XKNX,
 ) -> None:
     """Test nm_individual_address_serial_number_write."""
 
@@ -776,14 +772,12 @@ async def test_nm_individual_address_serial_number_write_fail_no_response(
         ]
         await time_travel(3)
 
-    assert task.error is not None and isinstance(
-        task.error, ManagementConnectionError
-    )
+    assert task.error is not None and isinstance(task.error, ManagementConnectionError)
 
 
 async def test_nm_individual_address_serial_number_write_fail_wrong_address(
     time_travel: EventLoopClockAdvancer,
-    xknx:XKNX,
+    xknx: XKNX,
 ) -> None:
     """Test nm_individual_address_serial_number_write."""
 
@@ -815,7 +809,9 @@ async def test_nm_individual_address_serial_number_write_fail_wrong_address(
         task = spawn(
             tg,
             procedures.nm_individual_address_serial_number_write(
-                xknx=xknx, serial=serial_number, individual_address=individual_address_tx
+                xknx=xknx,
+                serial=serial_number,
+                individual_address=individual_address_tx,
             ),
         )
 
@@ -826,6 +822,4 @@ async def test_nm_individual_address_serial_number_write_fail_wrong_address(
         ]
         xknx.management.process(address_reply)
 
-    assert task.error is not None and isinstance(
-        task.error, ManagementConnectionError
-    )
+    assert task.error is not None and isinstance(task.error, ManagementConnectionError)

@@ -16,7 +16,6 @@ import anyio.abc
 
 from ...exceptions import CommunicationError, CouldNotParseKNXIP, IncompleteKNXIPFrame
 from ...knxip import HPAI, HostProtocol, KNXIPFrame
-
 from .ip_transport import KNXIPTransport
 
 if TYPE_CHECKING:
@@ -59,6 +58,7 @@ class TCPTransport(KNXIPTransport):
         if isinstance(sockname, tuple) and len(sockname) >= 2:
             self._local_addr = (str(sockname[0]), int(sockname[1]))
         self._closed = False
+        assert self.xknx.tg is not None
         self.xknx.tg.start_soon(self._reader_task)
 
     async def _reader_task(self) -> None:
@@ -109,7 +109,7 @@ class TCPTransport(KNXIPTransport):
         if self._stream is not None:
             try:
                 await self._stream.aclose()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
 
     def stop(self) -> None:
@@ -129,7 +129,7 @@ class TCPTransport(KNXIPTransport):
                     tg.start_soon(stream.aclose)
                 else:  # pragma: no cover - fallback when no tg is around
                     pass
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
 
     async def aclose(self) -> None:
@@ -138,7 +138,7 @@ class TCPTransport(KNXIPTransport):
         if self._stream is not None:
             try:
                 await self._stream.aclose()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
 
     async def send(

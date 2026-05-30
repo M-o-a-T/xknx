@@ -10,7 +10,6 @@ async def main() -> None:
     """Connect to KNX/IP device and read the value of a temperature and a motion sensor."""
     xknx = XKNX()
     async with xknx:
-
         sensor1 = BinarySensor(
             xknx,
             "DiningRoom.Motion.Sensor",
@@ -30,7 +29,6 @@ async def main() -> None:
 
         await sensor2.sync(wait_for_result=True)
         print(sensor2)
-
 
 
 anyio.run(main)

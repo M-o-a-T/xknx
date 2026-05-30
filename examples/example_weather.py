@@ -1,7 +1,8 @@
 """Example for Weather device. See docs/weather.md for a detailed explanation."""
 
-import anyio
 import logging
+
+import anyio
 
 from xknx import XKNX
 from xknx.devices import Weather
@@ -13,7 +14,6 @@ async def main() -> None:
     """Connect to KNX/IP device and create a weather device and read its sensors."""
     xknx = XKNX()
     async with xknx:
-
         weather = Weather(
             xknx,
             "Home",
@@ -32,7 +32,6 @@ async def main() -> None:
         print(weather.max_brightness)
         print(weather.ha_current_state())
         print(weather)
-
 
 
 anyio.run(main)

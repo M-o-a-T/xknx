@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 import logging
-import sys
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
 from typing import TYPE_CHECKING
-from contextlib import asynccontextmanager
 
 import anyio
 
+from .__version__ import __version__ as VERSION
 from ._queue import _Queue
 from .cemi import CEMIHandler
 from .core import (
@@ -35,16 +36,15 @@ from .typing import (
     TelegramCallbackType,
 )
 
-from .__version__ import __version__ as VERSION
-
 if TYPE_CHECKING:
-    from typing_extensions import Self
+    from typing import Self
 
 logger = logging.getLogger("xknx.log")
 
 
 class XKNX(anyio.AsyncContextManagerMixin):
-    """Class for reading and writing KNX/IP packets.
+    """
+    Class for reading and writing KNX/IP packets.
 
     Use as an asynchronous context manager::
 
@@ -77,7 +77,7 @@ class XKNX(anyio.AsyncContextManagerMixin):
     )
 
     #: Task group exposed for the lifetime of the ``async with`` block.
-    tg: anyio.abc.TaskGroup
+    tg: anyio.abc.TaskGroup | None  # type: ignore[name-defined]
 
     def __init__(
         self,
@@ -138,6 +138,7 @@ class XKNX(anyio.AsyncContextManagerMixin):
                     yield self
                 except Exception as exc:
                     import traceback
+
                     traceback.print_exception(exc)
                     raise
                 self.tg.cancel_scope.cancel()
@@ -148,14 +149,13 @@ class XKNX(anyio.AsyncContextManagerMixin):
 
     @staticmethod
     def _group_contains(
-        group: BaseExceptionGroup, exc: BaseException  # noqa: F821
+        group: BaseExceptionGroup,
+        exc: BaseException,
     ) -> bool:
         for sub in group.exceptions:
             if sub is exc:
                 return True
-            if isinstance(sub, BaseExceptionGroup) and XKNX._group_contains(  # noqa: F821
-                sub, exc
-            ):
+            if isinstance(sub, BaseExceptionGroup) and XKNX._group_contains(sub, exc):
                 return True
         return False
 
@@ -179,6 +179,7 @@ class XKNX(anyio.AsyncContextManagerMixin):
 
     async def stop(self) -> None:
         """Stop XKNX module."""
+        assert self.tg is not None
         self.tg.cancel_scope.cancel()
 
     async def _stop(self) -> None:
@@ -190,6 +191,7 @@ class XKNX(anyio.AsyncContextManagerMixin):
         await self.telegram_queue.stop()
         await self.knxip_interface.stop()
         self.started = anyio.Event()
+        assert self.tg is not None
         self.tg.cancel_scope.cancel()
 
     @staticmethod

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Awaitable, Callable
 from enum import Enum
+import logging
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import anyio
@@ -254,6 +254,7 @@ class _StateTracker:
 
     def start(self) -> None:
         """Start StateTracker - read state on call."""
+        assert self.xknx.tg is not None
         self.stop()
         self.xknx.tg.start_soon(self._run, self._start_init)
 
@@ -276,6 +277,7 @@ class _StateTracker:
 
     def _restart_loop(self) -> None:
         """Start the periodic update loop in a fresh cancel scope."""
+        assert self.xknx.tg is not None
         self.stop()
         self.xknx.tg.start_soon(self._run, self._update_loop)
 

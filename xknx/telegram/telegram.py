@@ -6,7 +6,6 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from ..dpt import DPTBase, DPTComplexData, DPTEnumData
-
 from .address import GroupAddress, IndividualAddress, InternalGroupAddress
 from .apci import APCI
 from .tpci import TPCI, TDataBroadcast, TDataGroup, TDataIndividual
@@ -80,7 +79,7 @@ class Telegram:
     def __post_init__(self) -> None:
         """Initialize Telegram class."""
         if self.tpci is None:
-            if isinstance(self.destination_address, GroupAddress):  # type: ignore[unreachable]
+            if isinstance(self.destination_address, GroupAddress):
                 if self.destination_address.raw == 0:
                     self.tpci = TDataBroadcast()
                 else:

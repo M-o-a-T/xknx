@@ -512,12 +512,12 @@ class MemoryExtendedWrite(APCI):
 
     address: int
     data: bytes
-    count: int = None  # type: ignore[assignment]
+    count: int | None = None
 
     def __post_init__(self) -> None:
         """Post-initialization steps."""
         if self.count is None:
-            self.count = len(self.data)  # type: ignore[unreachable]
+            self.count = len(self.data)
 
     def calculated_length(self) -> int:
         """Get length of APCI payload."""
@@ -538,6 +538,7 @@ class MemoryExtendedWrite(APCI):
 
     def to_knx(self) -> bytearray:
         """Serialize to KNX/IP raw data."""
+        assert self.count is not None
         if not 0 <= self.address <= 0xFFFFFF:
             raise ConversionError("Address out of range.")
         if not 0 <= self.count <= 250:
@@ -637,6 +638,7 @@ class MemoryExtendedRead(APCI):
 
     def to_knx(self) -> bytearray:
         """Serialize to KNX/IP raw data."""
+        assert self.count is not None
         if not 0 <= self.address <= 0xFFFFFF:
             raise ConversionError("Address out of range.")
         if not 0 <= self.count <= 250:
@@ -735,6 +737,7 @@ class MemoryRead(APCI):
 
     def to_knx(self) -> bytearray:
         """Serialize to KNX/IP raw data."""
+        assert self.count is not None
         if not 0 <= self.address <= 0xFFFF:
             raise ConversionError("Address out of range.")
         if not 0 <= self.count <= 0x3F:
@@ -763,12 +766,12 @@ class MemoryWrite(APCI):
 
     address: int
     data: bytes
-    count: int = None  # type: ignore[assignment]
+    count: int | None = None
 
     def __post_init__(self) -> None:
         """Post-initialization steps."""
         if self.count is None:
-            self.count = len(self.data)  # type: ignore[unreachable]
+            self.count = len(self.data)
 
     def calculated_length(self) -> int:
         """Get length of APCI payload."""
@@ -789,6 +792,7 @@ class MemoryWrite(APCI):
 
     def to_knx(self) -> bytearray:
         """Serialize to KNX/IP raw data."""
+        assert self.count is not None
         if not 0 <= self.address <= 0xFFFF:
             raise ConversionError("Address out of range.")
         if not 0 <= self.count <= 0x3F:
@@ -818,12 +822,12 @@ class MemoryResponse(APCI):
 
     address: int
     data: bytes
-    count: int = None  # type: ignore[assignment]
+    count: int | None = None
 
     def __post_init__(self) -> None:
         """Post-initialization steps."""
         if self.count is None:
-            self.count = len(self.data)  # type: ignore[unreachable]
+            self.count = len(self.data)
 
     def calculated_length(self) -> int:
         """Get length of APCI payload."""
@@ -844,6 +848,7 @@ class MemoryResponse(APCI):
 
     def to_knx(self) -> bytearray:
         """Serialize to KNX/IP raw data."""
+        assert self.count is not None
         if not 0 <= self.address <= 0xFFFF:
             raise ConversionError("Address out of range.")
         if not 0 <= self.count <= 0x3F:
@@ -995,6 +1000,7 @@ class UserMemoryRead(APCI):
 
     def to_knx(self) -> bytearray:
         """Serialize to KNX/IP raw data."""
+        assert self.count is not None
         if not 0 <= self.address <= 0xFFFFF:
             raise ConversionError("Address out of range.")
         if not 0 <= self.count <= 0xF:
@@ -1024,12 +1030,12 @@ class UserMemoryWrite(APCI):
 
     address: int
     data: bytes
-    count: int = None  # type: ignore[assignment]
+    count: int | None = None
 
     def __post_init__(self) -> None:
         """Post-initialization steps."""
         if self.count is None:
-            self.count = len(self.data)  # type: ignore[unreachable]
+            self.count = len(self.data)
 
     def calculated_length(self) -> int:
         """Get length of APCI payload."""
@@ -1050,6 +1056,7 @@ class UserMemoryWrite(APCI):
 
     def to_knx(self) -> bytearray:
         """Serialize to KNX/IP raw data."""
+        assert self.count is not None
         if not 0 <= self.address <= 0xFFFFF:
             raise ConversionError("Address out of range.")
         if not 0 <= self.count <= 0xF:
@@ -1080,12 +1087,12 @@ class UserMemoryResponse(APCI):
 
     address: int
     data: bytes
-    count: int = None  # type: ignore[assignment]
+    count: int | None = None
 
     def __post_init__(self) -> None:
         """Post-initialization steps."""
         if self.count is None:
-            self.count = len(self.data)  # type: ignore[unreachable]
+            self.count = len(self.data)
 
     def calculated_length(self) -> int:
         """Get length of APCI payload."""
@@ -1106,6 +1113,7 @@ class UserMemoryResponse(APCI):
 
     def to_knx(self) -> bytearray:
         """Serialize to KNX/IP raw data."""
+        assert self.count is not None
         if not 0 <= self.address <= 0xFFFFF:
             raise ConversionError("Address out of range.")
         if not 0 <= self.count <= 0xF:
@@ -1403,6 +1411,7 @@ class PropertyValueRead(APCI):
 
     def to_knx(self) -> bytearray:
         """Serialize to KNX/IP raw data."""
+        assert self.count is not None
         if not 0 <= self.count <= 0xF:
             raise ConversionError("Count out of range.")
 
@@ -1450,6 +1459,7 @@ class PropertyValueWrite(APCI):
 
     def to_knx(self) -> bytearray:
         """Serialize to KNX/IP raw data."""
+        assert self.count is not None
         if not 0 <= self.count <= 0xF:
             raise ConversionError("Count out of range.")
 
@@ -1539,6 +1549,7 @@ class PropertyValueResponse(APCI):
 
     def to_knx(self) -> bytearray:
         """Serialize to KNX/IP raw data."""
+        assert self.count is not None
         if not 0 <= self.count <= 0xF:
             raise ConversionError("Count out of range.")
 

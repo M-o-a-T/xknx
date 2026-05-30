@@ -36,7 +36,7 @@ class TestCover:
         )
         assert cover_manual_stop.supports_stop
 
-    async def test_supports_stop_false(self, xknx:XKNX) -> None:
+    async def test_supports_stop_false(self, xknx: XKNX) -> None:
         """Test support_position_true."""
         cover = Cover(
             xknx,
@@ -122,7 +122,7 @@ class TestCover:
     #
     # SYNC
     #
-    async def test_sync(self, xknx:XKNX) -> None:
+    async def test_sync(self, xknx: XKNX) -> None:
         """Test sync function / sending group reads to KNX bus."""
         cover = Cover(
             xknx,
@@ -138,7 +138,7 @@ class TestCover:
             destination_address=GroupAddress("1/2/3"), payload=GroupValueRead()
         )
 
-    async def test_sync_state(self, xknx:XKNX) -> None:
+    async def test_sync_state(self, xknx: XKNX) -> None:
         """Test sync function with explicit state address."""
         cover = Cover(
             xknx,
@@ -155,7 +155,7 @@ class TestCover:
             destination_address=GroupAddress("1/2/4"), payload=GroupValueRead()
         )
 
-    async def test_sync_angle(self,xknx:XKNX) -> None:
+    async def test_sync_angle(self, xknx: XKNX) -> None:
         """Test sync function for cover with angle."""
         cover = Cover(
             xknx,
@@ -176,7 +176,7 @@ class TestCover:
             destination_address=GroupAddress("1/2/4"), payload=GroupValueRead()
         )
 
-    async def test_sync_angle_state(self,xknx:XKNX) -> None:
+    async def test_sync_angle_state(self, xknx: XKNX) -> None:
         """Test sync function with angle/explicit state."""
         cover = Cover(
             xknx,
@@ -196,7 +196,7 @@ class TestCover:
     #
     # TEST SET UP
     #
-    async def test_set_up(self,xknx:XKNX) -> None:
+    async def test_set_up(self, xknx: XKNX) -> None:
         """Test moving cover to 'up' position."""
         cover = Cover(
             xknx,
@@ -218,7 +218,7 @@ class TestCover:
     #
     # TEST SET DOWN
     #
-    async def test_set_short_down(self,xknx:XKNX) -> None:
+    async def test_set_short_down(self, xknx: XKNX) -> None:
         """Test moving cover to 'down' position."""
         cover = Cover(
             xknx,
@@ -239,7 +239,7 @@ class TestCover:
     #
     # TEST SET DOWN INVERTED
     #
-    async def test_set_down_inverted(self,xknx:XKNX) -> None:
+    async def test_set_down_inverted(self, xknx: XKNX) -> None:
         """Test moving cover to 'down' position."""
         cover = Cover(
             xknx,
@@ -261,7 +261,7 @@ class TestCover:
     #
     # TEST SET SHORT UP
     #
-    async def test_set_short_up(self,xknx:XKNX) -> None:
+    async def test_set_short_up(self, xknx: XKNX) -> None:
         """Test moving cover 'short up'."""
         cover = Cover(
             xknx,
@@ -283,7 +283,7 @@ class TestCover:
     #
     # TEST SET UP INVERTED
     #
-    async def test_set_up_inverted(self,xknx:XKNX) -> None:
+    async def test_set_up_inverted(self, xknx: XKNX) -> None:
         """Test moving cover 'short up'."""
         cover = Cover(
             xknx,
@@ -306,7 +306,7 @@ class TestCover:
     #
     # TEST SET SHORT DOWN
     #
-    async def test_set_down(self,xknx:XKNX) -> None:
+    async def test_set_down(self, xknx: XKNX) -> None:
         """Test moving cover 'short down'."""
         cover = Cover(
             xknx,
@@ -328,7 +328,7 @@ class TestCover:
     #
     # TEST STOP
     #
-    async def test_stop(self,xknx:XKNX) -> None:
+    async def test_stop(self, xknx: XKNX) -> None:
         """Test stopping cover."""
         cover_short_stop = Cover(
             xknx,
@@ -391,7 +391,7 @@ class TestCover:
             payload=GroupValueWrite(DPTBinary(1)),
         )
 
-    async def test_stop_angle(self,xknx:XKNX) -> None:
+    async def test_stop_angle(self, xknx: XKNX) -> None:
         """Test stopping cover during angle move / tilting."""
         cover_short_stop = Cover(
             xknx,
@@ -448,7 +448,7 @@ class TestCover:
     #
     # TEST POSITION
     #
-    async def test_position(self,xknx:XKNX) -> None:
+    async def test_position(self, xknx: XKNX) -> None:
         """Test moving cover to absolute position."""
         cover = Cover(
             xknx,
@@ -467,7 +467,7 @@ class TestCover:
         )
         await cover.stop()  # clean up tasks
 
-    async def test_position_without_binary(self,xknx:XKNX) -> None:
+    async def test_position_without_binary(self, xknx: XKNX) -> None:
         """Test moving cover - with no binary positioning supported."""
         cover = Cover(
             xknx,
@@ -496,7 +496,7 @@ class TestCover:
             payload=GroupValueWrite(DPTArray(0x00)),
         )
 
-    async def test_position_without_position_address_up(self,xknx:XKNX) -> None:
+    async def test_position_without_position_address_up(self, xknx: XKNX) -> None:
         """Test moving cover to absolute position - with no absolute positioning supported."""
         cover = Cover(
             xknx,
@@ -523,7 +523,7 @@ class TestCover:
 
         await cover.stop()  # clean up tasks
 
-    async def test_position_without_position_address_down(self,xknx:XKNX) -> None:
+    async def test_position_without_position_address_down(self, xknx: XKNX) -> None:
         """Test moving cover down - with no absolute positioning supported."""
         cover = Cover(
             xknx,
@@ -548,7 +548,9 @@ class TestCover:
 
         await cover.stop()  # clean up tasks
 
-    async def test_position_without_position_address_uninitialized_up(self,xknx:XKNX) -> None:
+    async def test_position_without_position_address_uninitialized_up(
+        self, xknx: XKNX
+    ) -> None:
         """Test moving uninitialized cover to absolute position - with no absolute positioning supported."""
         cover = Cover(
             xknx,
@@ -574,7 +576,9 @@ class TestCover:
         )
         await cover.stop()  # clean up tasks
 
-    async def test_position_without_position_address_uninitialized_down(self,xknx:XKNX) -> None:
+    async def test_position_without_position_address_uninitialized_down(
+        self, xknx: XKNX
+    ) -> None:
         """Test moving uninitialized cover to absolute position - with no absolute positioning supported."""
         cover = Cover(
             xknx,
@@ -904,7 +908,9 @@ class TestCover:
     #
     # TEST TASKS
     #
-    async def test_auto_stop(self, time_travel: EventLoopClockAdvancer, xknx:XKNX) -> None:
+    async def test_auto_stop(
+        self, time_travel: EventLoopClockAdvancer, xknx: XKNX
+    ) -> None:
         """Test auto stop functionality."""
         cover = Cover(
             xknx,
@@ -941,7 +947,9 @@ class TestCover:
                 payload=GroupValueWrite(DPTBinary(True)),
             )
 
-    async def test_periodic_update(self, time_travel: EventLoopClockAdvancer, xknx:XKNX) -> None:
+    async def test_periodic_update(
+        self, time_travel: EventLoopClockAdvancer, xknx: XKNX
+    ) -> None:
         """Test periodic update functionality."""
         callback_mock = Mock()
         cover = Cover(
@@ -1017,9 +1025,7 @@ class TestCover:
         )
         xknx.devices.async_add(cover)
         # state telegram updates current position - we are not moving so this is new state - not moving
-        telegram = Telegram(
-            GroupAddress("1/2/4"), payload=GroupValueWrite(DPTArray(0))
-        )
+        telegram = Telegram(GroupAddress("1/2/4"), payload=GroupValueWrite(DPTArray(0)))
         cover.process(telegram)
         assert cover.current_position() == 0
         await cover.set_position(50)

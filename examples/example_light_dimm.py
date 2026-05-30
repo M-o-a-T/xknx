@@ -10,7 +10,6 @@ async def main() -> None:
     """Connect to KNX/IP bus, slowly dimm on light, set it off again afterwards."""
     xknx = XKNX()
     async with xknx:
-
         light = Light(
             xknx,
             name="TestLight2",
@@ -24,7 +23,6 @@ async def main() -> None:
             await anyio.sleep(1)
 
         await light.set_off()
-
 
 
 anyio.run(main)

@@ -10,7 +10,6 @@ async def main() -> None:
     """Connect to KNX/IP bus, control a fan, and turn it off afterwards."""
     xknx = XKNX()
     async with xknx:
-
         fan = Fan(
             xknx,
             name="TestFan",
@@ -30,7 +29,6 @@ async def main() -> None:
 
         # Turn off the fan
         await fan.turn_off()
-
 
 
 anyio.run(main)

@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Iterator
+from dataclasses import dataclass
 import os
 import shutil
 import socket
 import subprocess
 import sys
 import time
-from collections.abc import Awaitable, Iterator
-from dataclasses import dataclass
 from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -21,7 +21,8 @@ from xknx._test import XKNX
 
 
 class EventLoopClockAdvancer:
-    """Advance the event-loop clock to fast-forward sleeps.
+    """
+    Advance the event-loop clock to fast-forward sleeps.
 
     Works under asyncio (monkey-patches loop.time) and under Trio
     (wraps a trio.testing.MockClock).
@@ -59,8 +60,8 @@ class EventLoopClockAdvancer:
     async def _exhaust_callbacks(self) -> None:
         # ``_ready`` is a private asyncio implementation detail but used by
         # the original implementation as well.
-        while getattr(self._loop, "_ready", []):  # noqa: ASYNC110
-            await anyio.sleep(0)
+        while getattr(self._loop, "_ready", []):
+            await anyio.lowlevel.checkpoint()
 
     async def __call__(self, seconds: float) -> None:
         try:
@@ -71,8 +72,8 @@ class EventLoopClockAdvancer:
             current_lib = sniffio.current_async_library()
 
         if current_lib == "trio":
-            import trio.testing
             from trio._core._run import GLOBAL_RUN_CONTEXT
+            import trio.testing
 
             await trio.testing.wait_all_tasks_blocked()
             if seconds > 0:
@@ -91,7 +92,7 @@ class EventLoopClockAdvancer:
             await self._exhaust_callbacks()
             if seconds > 0:
                 self.offset += seconds
-                await anyio.sleep(0)
+                await anyio.lowlevel.checkpoint()
                 await self._exhaust_callbacks()
 
 
@@ -108,6 +109,7 @@ async def time_travel(_trio_mock_clock: object) -> EventLoopClockAdvancer:
     """Fast-forward the event-loop clock (asyncio or Trio)."""
     try:
         import sniffio
+
         backend = sniffio.current_async_library()
     except (ImportError, sniffio.AsyncLibraryNotFoundError):
         backend = "asyncio"
@@ -116,6 +118,7 @@ async def time_travel(_trio_mock_clock: object) -> EventLoopClockAdvancer:
         return EventLoopClockAdvancer(trio_clock=_trio_mock_clock)
 
     import asyncio
+
     return EventLoopClockAdvancer(asyncio.get_running_loop())
 
 
@@ -157,7 +160,8 @@ skip_3_10 = pytest.mark.skipif(
 
 
 class _PendingTask:
-    """Handle returned by :func:`spawn` to inspect a spawned task.
+    """
+    Handle returned by :func:`spawn` to inspect a spawned task.
 
     Replaces the asyncio-specific ``task = asyncio.create_task(...)`` pattern
     used in the legacy test suite. Tests typically::
@@ -184,7 +188,8 @@ def spawn(
     *,
     name: str | None = None,
 ) -> _PendingTask:
-    """Run ``coro`` as a background task inside ``tg``; return a handle.
+    """
+    Run ``coro`` as a background task inside ``tg``; return a handle.
 
     The handle's ``result``/``error``/``done`` attributes are populated when
     the runner finishes - which the surrounding task group guarantees has
@@ -195,7 +200,7 @@ def spawn(
     async def _runner() -> None:
         try:
             handle.result = await coro
-        except BaseException as exc:  # noqa: BLE001
+        except BaseException as exc:
             handle.error = exc
         finally:
             handle.done = True
@@ -230,7 +235,8 @@ def _free_udp_port() -> int:
 def knxd_server(
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[KnxdEndpoint]:
-    """Spawn a ``knxd`` daemon as a KNXnet/IP tunnelling server.
+    """
+    Spawn a ``knxd`` daemon as a KNXnet/IP tunnelling server.
 
     The daemon runs with a ``dummy`` backend so no real KNX hardware is
     required. The fixture yields a :class:`KnxdEndpoint` describing where to
@@ -267,7 +273,7 @@ def knxd_server(
     log_dir = tmp_path_factory.mktemp("knxd")
     log_path = log_dir / "knxd.log"
     with log_path.open("wb") as logfile:
-        proc = subprocess.Popen(  # noqa: S603
+        proc = subprocess.Popen(
             args,
             stdout=logfile,
             stderr=subprocess.STDOUT,
@@ -289,8 +295,7 @@ def knxd_server(
             if proc.poll() is not None:
                 logfile.flush()
                 pytest.fail(
-                    f"knxd exited before binding (rc={proc.returncode}); "
-                    f"see {log_path}"
+                    f"knxd exited before binding (rc={proc.returncode}); see {log_path}"
                 )
             time.sleep(0.05)
         else:
@@ -322,18 +327,18 @@ class _Ungroup:
     """
 
     def __call__(self) -> Self:
-        "Singleton. Returns itself."
+        """Singleton. Returns itself."""
         return self
 
     @staticmethod
     def one(e: BaseException) -> BaseException:
-        "convert the exceptiongroup @e to a single exception"
+        """Convert the exceptiongroup @e to a single exception"""
         if not isinstance(e, BaseExceptionGroup):
             return e
 
         try:
             Cancel = get_cancelled_exc_class()
-        except Exception:  # noqa:S110  # no need to be more selective
+        except Exception:  # no need to be more selective
             pass
         else:
             c, e_split = e.split(Cancel)

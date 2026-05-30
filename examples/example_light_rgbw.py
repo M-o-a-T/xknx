@@ -11,7 +11,6 @@ async def main() -> None:
     """Connect to KNX/IP bus and set different colors."""
     xknx = XKNX()
     async with xknx:
-
         rgbw = RemoteValueColorRGBW(
             xknx,
             group_address="1/1/40",
@@ -43,7 +42,6 @@ async def main() -> None:
         await anyio.sleep(1)
         rgbw.set(RGBWColor(0, 0, 0, 0))  # off
         await anyio.sleep(1)
-
 
 
 anyio.run(main)

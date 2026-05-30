@@ -254,8 +254,11 @@ class TestBinarySensorExposeLoop:
         ],
     )
     async def test_binary_sensor_loop(
-        self, value_type: str, test_payload: DPTBinary, test_value: bool,
-        xknx:XKNX,
+        self,
+        value_type: str,
+        test_payload: DPTBinary,
+        test_value: bool,
+        xknx: XKNX,
     ) -> None:
         """Test binary_sensor and expose_sensor with binary values."""
         xknx.cemi_handler = AsyncMock()

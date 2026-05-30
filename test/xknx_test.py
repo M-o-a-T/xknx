@@ -13,6 +13,7 @@ from xknx.io import ConnectionConfig, ConnectionType
 
 from .conftest import ungroup
 
+
 class TestXknxModule:
     """Test class for XKNX."""
 

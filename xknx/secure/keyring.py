@@ -3,28 +3,27 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-import anyio
-import anyio.to_thread
 import base64
 import enum
 from itertools import chain
 import logging
 import os
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, cast
 from xml.dom.minidom import Attr, Document, Element, parse
 from xml.etree.ElementTree import ElementTree
 import xml.sax
 from xml.sax.handler import ContentHandler
 from xml.sax.xmlreader import AttributesImpl
 
+import anyio
+import anyio.to_thread
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 from ..exceptions.exception import InvalidSecureConfiguration
 from ..telegram import GroupAddress, IndividualAddress
-
 from .util import sha256_hash
 
 logger = logging.getLogger("xknx.core")
@@ -116,7 +115,7 @@ class XMLInterface(AttributeReader):
             if assigned_ga.nodeName != XMLAssignedGroupAddress.NODE_NAME:
                 continue
             xml_group_address: XMLAssignedGroupAddress = XMLAssignedGroupAddress()
-            xml_group_address.parse_xml(assigned_ga)
+            xml_group_address.parse_xml(cast(Element, assigned_ga))
             self.group_addresses[xml_group_address.address] = xml_group_address.senders
 
     def decrypt_attributes(
@@ -426,11 +425,11 @@ class Keyring(AttributeReader):
                 continue
             if sub_node.nodeName == XMLInterface.NODE_NAME:
                 interface: XMLInterface = XMLInterface()
-                interface.parse_xml(sub_node)
+                interface.parse_xml(cast(Element, sub_node))
                 self.interfaces.append(interface)
             if sub_node.nodeName == XMLBackbone.NODE_NAME:
                 backbone: XMLBackbone = XMLBackbone()
-                backbone.parse_xml(sub_node)
+                backbone.parse_xml(cast(Element, sub_node))
                 self.backbone = backbone
             if sub_node.nodeName == "Devices":
                 for device_doc in sub_node.childNodes:
@@ -439,7 +438,7 @@ class Keyring(AttributeReader):
                     if device_doc.nodeName != XMLDevice.NODE_NAME:
                         continue
                     device: XMLDevice = XMLDevice()
-                    device.parse_xml(device_doc)
+                    device.parse_xml(cast(Element, device_doc))
                     self.devices.append(device)
 
             elif sub_node.nodeName == "GroupAddresses":
@@ -449,7 +448,7 @@ class Keyring(AttributeReader):
                     if ga_doc.nodeName != XMLGroupAddress.NODE_NAME:
                         continue
                     xml_ga: XMLGroupAddress = XMLGroupAddress()
-                    xml_ga.parse_xml(ga_doc)
+                    xml_ga.parse_xml(cast(Element, ga_doc))
                     self.group_addresses.append(xml_ga)
 
     def decrypt(self, password: str) -> None:

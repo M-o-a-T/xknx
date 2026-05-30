@@ -1,4 +1,5 @@
-"""Unit tests for the self-description module.
+"""
+Unit tests for the self-description module.
 
 These tests drive ``DescriptionQuery``/``request_description`` with mocked
 transports and feed responses in via ``KNXIPTransport._dispatch_frame``
@@ -53,7 +54,9 @@ class TestSelfDescription:
     )
 
     @staticmethod
-    def _inject_response(transport: UDPTransport, raw: bytes, source: tuple[str, int]) -> None:
+    def _inject_response(
+        transport: UDPTransport, raw: bytes, source: tuple[str, int]
+    ) -> None:
         frame, _ = KNXIPFrame.from_knx(raw)
         transport._dispatch_frame(frame, HPAI(*source))
 
@@ -92,7 +95,9 @@ class TestSelfDescription:
         assert description_query.gateway_descriptor is not None
         assert description_query.gateway_descriptor.name == "KNX IP Router 752 secure"
 
-    async def test_request_description_v1(self, time_travel: EventLoopClockAdvancer) -> None:
+    async def test_request_description_v1(
+        self, time_travel: EventLoopClockAdvancer
+    ) -> None:
         """Test request_description function with Core v1 device."""
         xknx = XKNX()
         local_addr = ("127.0.0.1", 12345)
@@ -125,6 +130,7 @@ class TestSelfDescription:
         ):
             async with anyio.create_task_group() as tg:
                 gateway = None
+
                 async def _get_gateway():
                     nonlocal gateway
                     gateway = await request_description(xknx, remote_addr[0])
@@ -150,7 +156,9 @@ class TestSelfDescription:
             assert gateway.tunnelling_requires_secure is None
             assert gateway.individual_address == IndividualAddress("2.0.0")
 
-    async def test_request_description_extended(self, time_travel: EventLoopClockAdvancer) -> None:
+    async def test_request_description_extended(
+        self, time_travel: EventLoopClockAdvancer
+    ) -> None:
         """Test request_description function with Core v2 device."""
         xknx = XKNX()
         local_addr = ("127.0.0.1", 12345)
@@ -183,6 +191,7 @@ class TestSelfDescription:
         ):
             async with anyio.create_task_group() as tg:
                 gateway = None
+
                 async def _get_gateway():
                     nonlocal gateway
                     gateway = await request_description(xknx, remote_addr[0])

@@ -1,10 +1,8 @@
 """Unit test for value reader."""
 
-
-import anyio
 from unittest.mock import MagicMock, patch
 
-import pytest
+import anyio
 
 from xknx import XKNX
 from xknx.core import ValueReader

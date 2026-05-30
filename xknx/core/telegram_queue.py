@@ -11,11 +11,12 @@ Telegrams addressed to IndividualAddresses are not processed by this queue.
 
 from __future__ import annotations
 
-import anyio
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from functools import partial
 import logging
 from typing import TYPE_CHECKING
+
+import anyio
 
 from .._queue import _Queue
 from ..exceptions import CommunicationError, XKNXException
@@ -122,6 +123,7 @@ class TelegramQueue:
 
     async def start(self) -> None:
         """Start telegram queue."""
+        assert self.xknx.tg is not None
         self._consumer_done = anyio.Event()
         self._outgoing_done = anyio.Event()
         self.xknx.tg.start_soon(self._telegram_consumer)

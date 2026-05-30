@@ -6,13 +6,14 @@ Routing uses UDP Multicast to send and receive KNXnet/IP messages.
 
 from __future__ import annotations
 
-import anyio
-from anyio.abc import TaskStatus
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 import logging
 import random
 from typing import TYPE_CHECKING, Final
+
+import anyio
+from anyio.abc import TaskStatus
 
 from ..cemi import CEMIFrame, CEMIMessageCode
 from ..core import XknxConnectionState, XknxConnectionType
@@ -26,7 +27,6 @@ from ..knxip import (
     RoutingLostMessage,
 )
 from ..telegram import IndividualAddress
-
 from .const import DEFAULT_INDIVIDUAL_ADDRESS, DEFAULT_MCAST_GRP, DEFAULT_MCAST_PORT
 from .interface import CEMIBytesCallbackType, Interface
 from .ip_secure import SecureGroup
@@ -127,6 +127,7 @@ class _RoutingFlowControl:
         if self._timer_scope is not None:
             self._timer_scope.cancel()
         self._timer_scope = None
+        assert self.xknx.tg is not None
         self.xknx.tg.start_soon(self._resume_sending_task)
 
     async def _resume_sending_task(self) -> None:
@@ -241,6 +242,7 @@ class Routing(Interface):
             # close udp transport to prevent open file descriptors
             await self.transport.aclose()
             raise CommunicationError("Routing could not be started") from ex
+        assert self.xknx.tg is not None
         await self.xknx.tg.start(self._listener_task)
         self.xknx.connection_manager.connection_state_changed(
             XknxConnectionState.CONNECTED, self.connection_type
@@ -282,9 +284,7 @@ class Routing(Interface):
     #
     ##################
 
-    def _handle_frame(
-        self, knxipframe: KNXIPFrame, source: HPAI
-    ) -> None:
+    def _handle_frame(self, knxipframe: KNXIPFrame, source: HPAI) -> None:
         """Handle incoming KNXIPFrames."""
         if isinstance(knxipframe.body, RoutingIndication):
             self._handle_routing_indication(knxipframe.body)

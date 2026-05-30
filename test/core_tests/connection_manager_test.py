@@ -1,10 +1,9 @@
 """Unit test for connection manager."""
 
-import anyio
 from datetime import datetime
-import threading
-from typing import Any
 from unittest.mock import Mock, patch
+
+import anyio
 
 from xknx import XKNX
 from xknx.core import XknxConnectionState, XknxConnectionType
@@ -94,7 +93,7 @@ class TestConnectionManager:
                 with anyio.fail_after(1):
                     await xknx.connection_manager.connected.wait()
 
-    async def test_connection_information(self, xknx:XKNX) -> None:
+    async def test_connection_information(self, xknx: XKNX) -> None:
         """Test connection information."""
         assert xknx.connection_manager.connected_since is None
         assert (

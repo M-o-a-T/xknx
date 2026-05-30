@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import logging
-import random
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
+import logging
+import random
 from typing import TYPE_CHECKING, Final
 
 import anyio
-
 from cryptography.hazmat.primitives.asymmetric.x25519 import (
     X25519PrivateKey,
     X25519PublicKey,
@@ -42,10 +41,9 @@ from ..secure.security_primitives import (
     generate_ecdh_key_pair,
 )
 from ..secure.util import bytes_xor, sha256_hash
-
 from .const import SESSION_KEEPALIVE_RATE, XKNX_SERIAL_NUMBER
 from .request_response import Authenticate, Session
-from .transport import KNXIPTransport, TCPTransport, UDPTransport
+from .transport import TCPTransport, UDPTransport
 
 if TYPE_CHECKING:
     from ..xknx import XKNX
@@ -173,14 +171,14 @@ class SecureSession(TCPTransport, _IPSecureTransportLayer):
     """Class for handling a KNXnet/IP Secure tunnelling session."""
 
     __slots__ = (
-        "_keepalive_scope",
-        "_session_status_scope",
         "_device_authentication_code",
+        "_keepalive_scope",
         "_key",
         "_peer_public_key",
         "_private_key",
         "_sequence_number",
         "_sequence_number_received",
+        "_session_status_scope",
         "_user_password",
         "initialized",
         "public_key",
@@ -257,6 +255,7 @@ class SecureSession(TCPTransport, _IPSecureTransportLayer):
             raise IPSecureError(
                 f"Secure session authentication failed: {request_authentication.response.status}"
             )
+        assert self.xknx.tg is not None
         self.xknx.tg.start_soon(self._session_status_listener)
 
     def handshake(self, session_response: SessionResponse) -> bytes:
@@ -397,7 +396,9 @@ class SecureSession(TCPTransport, _IPSecureTransportLayer):
         except CommunicationError:
             pass
 
-    async def send(self, knxipframe: KNXIPFrame, addr: tuple[str, int] | None = None) -> None:
+    async def send(
+        self, knxipframe: KNXIPFrame, addr: tuple[str, int] | None = None
+    ) -> None:
         """Send KNXIPFrame. ``addr`` is ignored on TCP."""
         if self.initialized:
             knx_logger.debug("Encrypting frame: %s", knxipframe)
@@ -421,6 +422,7 @@ class SecureSession(TCPTransport, _IPSecureTransportLayer):
         """Start or restart session keepalive task."""
         if self._keepalive_scope is not None:
             self._keepalive_scope.cancel()
+        assert self.xknx.tg is not None
         self.xknx.tg.start_soon(self._keepalive_task_wrapper)
 
     async def _keepalive_task_wrapper(self) -> None:
@@ -453,6 +455,7 @@ class SecureSession(TCPTransport, _IPSecureTransportLayer):
             self._closed = True
             stream = getattr(self, "_stream", None)
             if stream is not None:
+                assert self.xknx.tg is not None
                 self.xknx.tg.start_soon(stream.aclose)
 
 
@@ -542,7 +545,9 @@ class SecureGroup(UDPTransport, _IPSecureTransportLayer):
         # handle decrypted frames and plain frames (e.g. SearchRequest for discovery)
         super().handle_knxipframe(knxipframe, source)
 
-    async def send(self, knxipframe: KNXIPFrame, addr: tuple[str, int] | None = None) -> None:
+    async def send(
+        self, knxipframe: KNXIPFrame, addr: tuple[str, int] | None = None
+    ) -> None:
         """Encrypt and send a KNXIPFrame."""
         knx_logger.debug("Encrypting frame: %s", knxipframe)
         knxipframe = self.encrypt_frame(plain_frame=knxipframe)
@@ -569,6 +574,7 @@ class SecureSequenceTimer:
         "_clock_difference",
         "_expected_notify_handler",
         "_notify_scope",
+        "_notify_task",
         "_transport_send",
         "latency_tolerance_ms",
         "max_delay_time_follower_periodic_notify",
@@ -595,9 +601,7 @@ class SecureSequenceTimer:
         xknx: XKNX,
         backbone_key: bytes,
         latency_ms: int,
-        transport_send: Callable[
-            [KNXIPFrame, tuple[str, int] | None], Awaitable[None]
-        ],
+        transport_send: Callable[[KNXIPFrame, tuple[str, int] | None], Awaitable[None]],
     ) -> None:
         """Initialize SecureSequenceTimer class."""
         self.xknx = xknx
@@ -669,8 +673,8 @@ class SecureSequenceTimer:
         else for a periodic notify.
         `update` is expected to be a tuple of (message_tag, serial_number).
         """
-        if self._notify_timer_handle is not None:
-            self._notify_timer_handle.cancel()
+        if self._notify_scope is not None:
+            self._notify_scope.cancel()
         self.sched_update = bool(update)
         min_delay: float
         max_delay: float
@@ -687,8 +691,8 @@ class SecureSequenceTimer:
         else:
             min_delay = self.min_delay_time_follower_periodic_notify
             max_delay = self.max_delay_time_follower_periodic_notify
-        self._notify_timer_handle = self._loop.call_later(
-            random.uniform(min_delay, max_delay), self._notify_timer_expired, update
+        self.xknx.task_registry.background(
+            self._notify_timer_task(random.uniform(min_delay, max_delay), update)
         )
 
     def _notify_timer_expired(self, update: tuple[bytes, bytes] | None) -> None:
@@ -701,6 +705,16 @@ class SecureSequenceTimer:
             self.timekeeper = True
             ip_secure_logger.debug("Becoming timekeeper")
         self.reschedule()
+
+    async def _notify_timer_task(
+        self, delay: float, update: tuple[bytes, bytes] | None
+    ) -> None:
+        """Handle scheduled notify timer."""
+        try:
+            await anyio.sleep(delay)
+            self._notify_timer_expired(update)
+        except anyio.get_cancelled_exc_class():
+            pass
 
     def send_timer_notify(
         self,

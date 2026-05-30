@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable, Coroutine
 import inspect
 import logging
-from collections.abc import Awaitable, Callable, Coroutine
 from typing import TYPE_CHECKING, Any
 
 import anyio
@@ -14,7 +14,7 @@ from ..core import XknxConnectionState
 AsyncCallbackType = Callable[[], Coroutine[Any, Any, None]]
 
 if TYPE_CHECKING:
-    from . import XKNX
+    from .. import XKNX
 
 logger = logging.getLogger("xknx.log")
 
@@ -57,6 +57,7 @@ class Task:
         """Start a task. Shall be called by TaskRegistry.start_task()."""
         if self.xknx is None:
             raise RuntimeError("Task must be registered before start().")
+        assert self.xknx.tg is not None
         # Create the cancel scope synchronously so ``done()`` reflects the
         # ``started`` state even before the scheduled coroutine has actually
         # been entered.
@@ -185,10 +186,13 @@ class TaskRegistry:
             else:
                 task.connection_lost()
 
-    def background(self, async_func: Coroutine[Any, Any, None] | Awaitable[None]) -> None:
+    def background(
+        self, async_func: Coroutine[Any, Any, None] | Awaitable[None]
+    ) -> None:
         """Run an awaitable in the background, owned by the XKNX task group."""
+        assert self.xknx.tg is not None
 
         async def _runner() -> None:
-            await async_func  # type: ignore[misc]
+            await async_func
 
         self.xknx.tg.start_soon(_runner)

@@ -25,7 +25,7 @@ from xknx.telegram import (
 from ..conftest import EventLoopClockAdvancer, spawn
 
 
-async def test_connect(xknx:XKNX) -> None:
+async def test_connect(xknx: XKNX) -> None:
     """Test establishing connections."""
     xknx.cemi_handler = AsyncMock()
     ia_1 = IndividualAddress("4.0.1")
@@ -72,7 +72,7 @@ async def test_connect(xknx:XKNX) -> None:
     await xknx.management.connect(ia_1)
 
 
-async def test_ack_timeout(time_travel: EventLoopClockAdvancer, xknx:XKNX) -> None:
+async def test_ack_timeout(time_travel: EventLoopClockAdvancer, xknx: XKNX) -> None:
     """Test ACK timeout handling."""
     xknx.cemi_handler = AsyncMock()
     _ia = IndividualAddress("4.0.1")
@@ -110,7 +110,7 @@ async def test_ack_timeout(time_travel: EventLoopClockAdvancer, xknx:XKNX) -> No
     await conn.disconnect()
 
 
-async def test_failed_connect_disconnect(xknx:XKNX) -> None:
+async def test_failed_connect_disconnect(xknx: XKNX) -> None:
     """Test failing connections."""
     xknx.cemi_handler = AsyncMock()
     ia_1 = IndividualAddress("4.0.1")
@@ -155,11 +155,11 @@ async def test_reject_incoming_connection(xknx) -> None:
     )
     with patch("xknx.cemi.CEMIHandler.send_telegram") as send_telegram:
         xknx.cemi_handler.telegram_received(connect)
-        await anyio.sleep(0)
+        await anyio.lowlevel.checkpoint()
         assert send_telegram.call_args_list == [call(disconnect)]
 
 
-async def test_incoming_unexpected_numbered_telegram(xknx:XKNX) -> None:
+async def test_incoming_unexpected_numbered_telegram(xknx: XKNX) -> None:
     """Test incoming unexpected numbered telegram is acked."""
     individual_address = IndividualAddress("4.0.10")
 
@@ -178,11 +178,11 @@ async def test_incoming_unexpected_numbered_telegram(xknx:XKNX) -> None:
     )
     with patch("xknx.cemi.CEMIHandler.send_telegram") as send_telegram:
         xknx.cemi_handler.telegram_received(device_desc_read)
-        await anyio.sleep(0)
+        await anyio.lowlevel.checkpoint()
         assert send_telegram.call_args_list == [call(ack)]
 
 
-async def test_incoming_wrong_address(xknx:XKNX) -> None:
+async def test_incoming_wrong_address(xknx: XKNX) -> None:
     """Test incoming telegrams addressed to different devices."""
     individual_address = IndividualAddress("4.0.10")
     other_address = IndividualAddress("4.0.11")
@@ -210,11 +210,11 @@ async def test_incoming_wrong_address(xknx:XKNX) -> None:
         xknx.cemi_handler.telegram_received(connect)
         xknx.cemi_handler.telegram_received(ack)
         xknx.cemi_handler.telegram_received(disconnect)
-        await anyio.sleep(0)
+        await anyio.lowlevel.checkpoint()
         send_telegram.assert_not_called()
 
 
-async def test_broadcast_message(xknx:XKNX) -> None:
+async def test_broadcast_message(xknx: XKNX) -> None:
     """Test broadcast message sending."""
 
     test_telegram = Telegram(
@@ -231,8 +231,9 @@ async def test_broadcast_message(xknx:XKNX) -> None:
 
 @pytest.mark.parametrize("rate_limit", [0, 1])
 async def test_p2p_rate_limit(
-    time_travel: EventLoopClockAdvancer, rate_limit: int,
-    xknx:XKNX,
+    time_travel: EventLoopClockAdvancer,
+    rate_limit: int,
+    xknx: XKNX,
 ) -> None:
     """Test rate limit for P2P management connections."""
     xknx.cemi_handler = AsyncMock()

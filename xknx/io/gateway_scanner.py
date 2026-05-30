@@ -7,10 +7,11 @@ SearchRequest and SearchRequestExtended frames.
 
 from __future__ import annotations
 
-import anyio
 from collections.abc import AsyncGenerator
 import logging
 from typing import TYPE_CHECKING
+
+import anyio
 
 from .._queue import _Queue
 from ..exceptions import XKNXException
@@ -36,7 +37,6 @@ from ..knxip.dib import (
     TunnelingSlotStatus,
 )
 from ..telegram import IndividualAddress
-
 from .transport import UDPTransport
 
 if TYPE_CHECKING:
@@ -230,15 +230,16 @@ class GatewayScanner:
             with scope:
                 try:
                     await self._scan(queue)
-                except BaseException as exc:  # noqa: BLE001
+                except BaseException as exc:
                     scan_error.append(exc)
                     try:
                         queue.put_nowait(None)
-                    except Exception:  # noqa: BLE001
+                    except Exception:
                         pass
 
         # Schedule the scan on the XKNX task group so we don't introduce a
         # nested task group which would wrap exceptions in an ExceptionGroup.
+        assert self.xknx.tg is not None
         self.xknx.tg.start_soon(_scan_wrapper)
         try:
             while True:

@@ -9,11 +9,8 @@ KNXIPInterface manages KNX/IP Tunneling or Routing connections.
 
 from __future__ import annotations
 
-import anyio
-from collections.abc import Coroutine
 import logging
-import threading
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
 from ..cemi import CEMIFrame
 from ..exceptions import (
@@ -24,7 +21,6 @@ from ..exceptions import (
 from ..io import util
 from ..secure.keyring import InterfaceType, Keyring, XMLInterface, load_keyring
 from ..telegram import IndividualAddress
-
 from .connection import ConnectionConfig, ConnectionType
 from .const import DEFAULT_INDIVIDUAL_ADDRESS
 from .gateway_scanner import GatewayDescriptor, GatewayScanner
@@ -33,10 +29,7 @@ from .self_description import request_description
 from .tunnel import SecureTunnel, TCPTunnel, UDPTunnel, _Tunnel
 
 if TYPE_CHECKING:
-    import concurrent
-
     from ..xknx import XKNX
-
     from .interface import Interface
 
 logger = logging.getLogger("xknx.log")
@@ -251,7 +244,7 @@ class KNXIPInterface:
             )
         elif keyring is not None:
             _gateway = gateway_descriptor or await request_description(
-                gateway_ip=gateway_ip, gateway_port=gateway_port
+                xknx=self.xknx, gateway_ip=gateway_ip, gateway_port=gateway_port
             )
             xml_interface = self._get_tunnel_interface_from_keyring(
                 keyring=keyring,

@@ -14,10 +14,10 @@ from xknx.io.routing import (
     ROUTING_INDICATION_WAIT_TIME,
     _RoutingFlowControl,
 )
-
-from ..conftest import EventLoopClockAdvancer
 from xknx.knxip import HPAI, KNXIPFrame, RoutingBusy, RoutingIndication
 from xknx.telegram import IndividualAddress, Telegram, TelegramDirection, tpci
+
+from ..conftest import EventLoopClockAdvancer
 
 
 class TestRouting:
@@ -25,7 +25,7 @@ class TestRouting:
 
     @patch("xknx.io.Routing._send_knxipframe", new_callable=AsyncMock)
     async def test_request_received_callback(
-            self, send_knxipframe_mock: AsyncMock, xknx:XKNX
+        self, send_knxipframe_mock: AsyncMock, xknx: XKNX
     ) -> None:
         """Routing replies to an incoming T_Connect with T_Disconnect."""
         xknx.current_address = IndividualAddress("1.0.255")
@@ -45,9 +45,7 @@ class TestRouting:
         test_telegram.direction = TelegramDirection.INCOMING
 
         response_telegram = Telegram(
-            destination_address=IndividualAddress(
-                test_telegram.source_address
-            ),
+            destination_address=IndividualAddress(test_telegram.source_address),
             tpci=tpci.TDisconnect(),
         )
         response_cemi = CEMIFrame(
@@ -64,9 +62,7 @@ class TestRouting:
         # Spin up the routing listener task without binding a socket.
         await xknx.tg.start(routing._listener_task)
         # Dispatch a fake incoming frame.
-        routing.transport._dispatch_frame(
-            frame, HPAI("192.168.1.2", 3671)
-        )
+        routing.transport._dispatch_frame(frame, HPAI("192.168.1.2", 3671))
 
         for _ in range(50):
             await anyio.sleep(0.01)
@@ -75,7 +71,7 @@ class TestRouting:
         assert send_knxipframe_mock.await_args_list == [call(response_frame)]
 
     @patch("logging.Logger.warning")
-    async def test_routing_lost_message(self, logging_mock: Mock, xknx:XKNX) -> None:
+    async def test_routing_lost_message(self, logging_mock: Mock, xknx: XKNX) -> None:
         """Test class for received RoutingLostMessage frames."""
         routing = Routing(
             xknx,
@@ -85,19 +81,14 @@ class TestRouting:
         )
         await xknx.tg.start(routing._listener_task)
 
-        raw = bytes(
-            (0x06, 0x10, 0x05, 0x31, 0x00, 0x0A, 0x04, 0x00, 0x00, 0x05)
-        )
+        raw = bytes((0x06, 0x10, 0x05, 0x31, 0x00, 0x0A, 0x04, 0x00, 0x00, 0x05))
         frame, _ = KNXIPFrame.from_knx(raw)
-        routing.transport._dispatch_frame(
-            frame, HPAI("192.168.1.2", 3671)
-        )
+        routing.transport._dispatch_frame(frame, HPAI("192.168.1.2", 3671))
 
         for _ in range(50):
             await anyio.sleep(0.01)
             if any(
-                "RoutingLostMessage" in str(c.args)
-                for c in logging_mock.call_args_list
+                "RoutingLostMessage" in str(c.args) for c in logging_mock.call_args_list
             ):
                 break
         logging_mock.assert_any_call(
@@ -110,7 +101,9 @@ class TestRouting:
 class TestFlowControl:
     """Test class for KNXnet/IP routing flow control."""
 
-    async def test_basic_throttling(self, xknx, time_travel: EventLoopClockAdvancer) -> None:
+    async def test_basic_throttling(
+        self, xknx, time_travel: EventLoopClockAdvancer
+    ) -> None:
         """Test throttling outgoing frames."""
         # Advance clock past ROUTING_INDICATION_WAIT_TIME so the first send is not throttled.
         # (Needed for Trio where MockClock starts at t=0; asyncio real clock is already past.)
@@ -151,7 +144,9 @@ class TestFlowControl:
         assert mock.call_count == 1
 
     @patch("random.random", return_value=0.5)
-    async def test_routing_busy(self, _random_mock: Mock, xknx:XKNX, time_travel: EventLoopClockAdvancer) -> None:
+    async def test_routing_busy(
+        self, _random_mock: Mock, xknx: XKNX, time_travel: EventLoopClockAdvancer
+    ) -> None:
         """Test throttling on received RoutingBusy frame."""
         flow_control = _RoutingFlowControl(xknx)
         mock = Mock()
@@ -175,21 +170,15 @@ class TestFlowControl:
         # multiple RoutingBusy frames
         flow_control.handle_routing_busy(test_busy)
         await time_travel(BUSY_INCREMENT_COOLDOWN * 2)
-        flow_control.handle_routing_busy(
-            RoutingBusy(wait_time=test_wait_time_ms // 2)
-        )
+        flow_control.handle_routing_busy(RoutingBusy(wait_time=test_wait_time_ms // 2))
         assert flow_control._received_busy_frames == 1
         # New (lower) wait time is ignored because we are still in the
         # window covered by the previous (higher) wait time.
         assert flow_control._wait_time_ms == test_wait_time_ms
         # A *higher* wait time updates the window.
-        flow_control.handle_routing_busy(
-            RoutingBusy(wait_time=test_wait_time_ms * 2)
-        )
+        flow_control.handle_routing_busy(RoutingBusy(wait_time=test_wait_time_ms * 2))
         assert flow_control._wait_time_ms == test_wait_time_ms * 2
         await time_travel(BUSY_INCREMENT_COOLDOWN * 2)
-        flow_control.handle_routing_busy(
-            RoutingBusy(wait_time=test_wait_time_ms // 2)
-        )
+        flow_control.handle_routing_busy(RoutingBusy(wait_time=test_wait_time_ms // 2))
         assert flow_control._wait_time_ms == test_wait_time_ms * 2
         assert flow_control._received_busy_frames == 2

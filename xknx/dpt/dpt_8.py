@@ -10,7 +10,6 @@ from __future__ import annotations
 import struct
 
 from ..exceptions import ConversionError
-
 from .dpt import DPTNumeric
 from .payload import DPTArray, DPTBinary
 
@@ -40,7 +39,7 @@ class DPT2ByteSigned(DPTNumeric):
         raw = cls.validate_payload(payload)
 
         try:
-            return struct.unpack(cls._struct_format, bytes(raw))[0] * cls.resolution  # type: ignore[no-any-return]
+            return struct.unpack(cls._struct_format, bytes(raw))[0] * cls.resolution
         except struct.error as err:
             raise ConversionError(f"Could not parse {cls.dpt_name()}", raw=raw) from err
 

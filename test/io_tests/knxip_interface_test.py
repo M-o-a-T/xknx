@@ -3,7 +3,7 @@
 from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Any
-from unittest.mock import DEFAULT, Mock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -310,9 +310,7 @@ class TestKNXIPInterface:
         """After the anyio refactor ``threaded=True`` is silently ignored."""
         connection_config = ConnectionConfig(threaded=True)
         assert connection_config.connection_type == ConnectionType.AUTOMATIC
-        with patch(
-            "xknx.io.KNXIPInterface._start_automatic"
-        ) as start_automatic_mock:
+        with patch("xknx.io.KNXIPInterface._start_automatic") as start_automatic_mock:
             interface = knx_interface_factory(xknx, connection_config)
             await interface.start()
             start_automatic_mock.assert_called_once_with(local_ip=None, keyring=None)
@@ -412,7 +410,9 @@ class TestKNXIPInterface:
             )
             connect_secure.assert_called_once_with()
 
-    async def test_start_secure_connection_knx_keys_first_interface(self, xknx: XKNX) -> None:
+    async def test_start_secure_connection_knx_keys_first_interface(
+        self, xknx: XKNX
+    ) -> None:
         """Test starting a secure connection from a knxkeys file."""
         gateway_ip = "192.168.1.1"
         connection_config = ConnectionConfig(

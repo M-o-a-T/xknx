@@ -1,4 +1,5 @@
 """Sub-conftest: inject Trio MockClock for time_travel tests."""
+
 import pytest
 
 

@@ -18,7 +18,6 @@ import anyio.abc
 
 from ...exceptions import CommunicationError, CouldNotParseKNXIP
 from ...knxip import HPAI, KNXIPFrame
-
 from .ip_transport import KNXIPTransport
 
 if TYPE_CHECKING:
@@ -118,8 +117,10 @@ class UDPTransport(KNXIPTransport):
             self._local_addr_assigned = (str(sockname[0]), int(sockname[1]))
 
         self._closed = False
+        assert self.xknx.tg is not None
         self.xknx.tg.start_soon(self._reader_task, self._main_socket)
         if self._multicast_socket is not None:
+            assert self.xknx.tg is not None
             self.xknx.tg.start_soon(self._reader_task, self._multicast_socket)
 
     async def _reader_task(self, sock: anyio.abc.UDPSocket) -> None:
@@ -198,7 +199,7 @@ class UDPTransport(KNXIPTransport):
                 continue
             try:
                 await sock.aclose()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
         self._multicast_socket = None
         self._main_socket = None

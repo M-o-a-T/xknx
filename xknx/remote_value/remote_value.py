@@ -166,7 +166,7 @@ class RemoteValue(ABC, Generic[ValueT]):
             raise NotImplementedError(
                 "Either `dpt_class` must be set or `from_knx` must be implemented"
             )
-        return self.dpt_class.from_knx(payload)  # type: ignore[no-any-return]
+        return self.dpt_class.from_knx(payload)
 
     def to_knx(self, value: ValueT) -> DPTArray | DPTBinary:
         """Convert value to payload - to be implemented in derived class when `dpt_class` can't be used."""

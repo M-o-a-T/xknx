@@ -1,4 +1,5 @@
-"""Test Secure Session.
+"""
+Test Secure Session.
 
 These tests exercise the secure KNX/IP transport which is not yet supported
 by the ``knxd`` daemon used by the new end-to-end test suite.  They are kept
@@ -11,9 +12,9 @@ pytestmark = pytest.mark.skip(
     reason="Secure KNX/IP needs to be re-tested against a server that supports it."
 )
 
-import anyio
 from unittest.mock import Mock, patch
 
+import anyio
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 import pytest
 
@@ -132,7 +133,9 @@ class TestSecureSession:
                     ),
                 )
             )
-            self.session.handle_knxipframe(session_response_frame, HPAI(*self.mock_addr))
+            self.session.handle_knxipframe(
+                session_response_frame, HPAI(*self.mock_addr)
+            )
             await time_travel(0)
             # outgoing
             authenticate_frame = KNXIPFrame.init_from_body(
@@ -265,7 +268,9 @@ class TestSecureSession:
                     ),
                 )
             )
-            self.session.handle_knxipframe(session_response_frame, HPAI(*self.mock_addr))
+            self.session.handle_knxipframe(
+                session_response_frame, HPAI(*self.mock_addr)
+            )
             await time_travel(0)
             callback_mock.reset_mock()
             encrypted_session_status_frame = KNXIPFrame.init_from_body(
@@ -450,6 +455,8 @@ class TestSecureSession:
                     ),
                 )
             )
-            self.session.handle_knxipframe(session_response_frame, HPAI(*self.mock_addr))
+            self.session.handle_knxipframe(
+                session_response_frame, HPAI(*self.mock_addr)
+            )
             with pytest.raises(CommunicationError):
                 await time_travel(10)

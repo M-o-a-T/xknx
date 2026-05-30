@@ -1,9 +1,9 @@
 """Unit test for KNX/IP gateway scanner."""
 
-import anyio
 from typing import Any
 from unittest.mock import AsyncMock, Mock, create_autospec, patch
 
+import anyio
 import pytest
 
 from xknx import XKNX
@@ -444,6 +444,7 @@ class TestGatewayScanner:
                 assert isinstance(found, GatewayDescriptor)
             finally:
                 tg.cancel_scope.cancel()
+
     @patch("xknx.io.gateway_scanner.UDPTransport.connect")
     @patch("xknx.io.gateway_scanner.UDPTransport.send")
     async def test_send_search_requests(

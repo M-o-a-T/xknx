@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import logging
 from abc import ABC, abstractmethod
+import logging
 from typing import TYPE_CHECKING, Final
 
 import anyio
@@ -21,7 +21,6 @@ from ..knxip import (
     SearchRequestExtended,
     SearchResponseExtended,
 )
-
 from .const import DEFAULT_MCAST_PORT
 from .transport import UDPTransport
 
@@ -157,7 +156,7 @@ class _SelfDescriptionQuery(ABC):
             port=self.transport.remote_addr[1],
             local_ip=self.transport.getsockname()[0],
         )
-        gateway.parse_dibs(knxipframe.body.dibs)  # type: ignore[attr-defined]
+        gateway.parse_dibs(knxipframe.body.dibs)
         self.gateway_descriptor = gateway
 
 
@@ -173,7 +172,8 @@ class DescriptionQuery(_SelfDescriptionQuery):
 
 
 class SearchExtendedQuery(_SelfDescriptionQuery):
-    """Send a SearchRequestExtended and wait for a single SearchResponseExtended.
+    """
+    Send a SearchRequestExtended and wait for a single SearchResponseExtended.
 
     UDP only.
     """

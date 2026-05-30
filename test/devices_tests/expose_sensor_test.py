@@ -18,7 +18,7 @@ class TestExposeSensor:
     #
     # STR FUNCTIONS
     #
-    async def test_str_binary(self, xknx:XKNX) -> None:
+    async def test_str_binary(self, xknx: XKNX) -> None:
         """Test resolve state with binary sensor."""
         expose_sensor = ExposeSensor(
             xknx, "TestSensor", group_address="1/2/3", value_type="binary"
@@ -33,7 +33,7 @@ class TestExposeSensor:
         assert expose_sensor.resolve_state() is True
         assert expose_sensor.unit_of_measurement() is None
 
-    async def test_str_percent(self, xknx:XKNX) -> None:
+    async def test_str_percent(self, xknx: XKNX) -> None:
         """Test resolve state with percent sensor."""
         expose_sensor = ExposeSensor(
             xknx, "TestSensor", group_address="1/2/3", value_type="percent"
@@ -49,7 +49,7 @@ class TestExposeSensor:
         assert expose_sensor.resolve_state() == 25
         assert expose_sensor.unit_of_measurement() == "%"
 
-    async def test_str_temperature(self, xknx:XKNX) -> None:
+    async def test_str_temperature(self, xknx: XKNX) -> None:
         """Test resolve state with temperature sensor."""
         expose_sensor = ExposeSensor(
             xknx, "TestSensor", group_address="1/2/3", value_type="temperature"
@@ -68,7 +68,7 @@ class TestExposeSensor:
     #
     # TEST SET
     #
-    async def test_set_binary(self, xknx:XKNX) -> None:
+    async def test_set_binary(self, xknx: XKNX) -> None:
         """Test set with binary sensor."""
         expose_sensor = ExposeSensor(
             xknx, "TestSensor", group_address="1/2/3", value_type="binary"
@@ -81,7 +81,7 @@ class TestExposeSensor:
             payload=GroupValueWrite(DPTBinary(0)),
         )
 
-    async def test_set_percent(self, xknx:XKNX) -> None:
+    async def test_set_percent(self, xknx: XKNX) -> None:
         """Test set with percent sensor."""
         expose_sensor = ExposeSensor(
             xknx, "TestSensor", group_address="1/2/3", value_type="percent"
@@ -95,7 +95,7 @@ class TestExposeSensor:
             payload=GroupValueWrite(DPTArray((0xBF,))),
         )
 
-    async def test_set_temperature(self, xknx:XKNX) -> None:
+    async def test_set_temperature(self, xknx: XKNX) -> None:
         """Test set with temperature sensor."""
         expose_sensor = ExposeSensor(
             xknx, "TestSensor", group_address="1/2/3", value_type="temperature"
@@ -111,7 +111,7 @@ class TestExposeSensor:
     #
     # TEST PROCESS (GROUP READ)
     #
-    async def test_process_binary(self, xknx:XKNX) -> None:
+    async def test_process_binary(self, xknx: XKNX) -> None:
         """Test reading binary expose sensor from bus."""
         expose_sensor = ExposeSensor(
             xknx, "TestSensor", value_type="binary", group_address="1/2/3"
@@ -127,7 +127,7 @@ class TestExposeSensor:
             payload=GroupValueResponse(DPTBinary(True)),
         )
 
-    async def test_process_percent(self, xknx:XKNX) -> None:
+    async def test_process_percent(self, xknx: XKNX) -> None:
         """Test reading percent expose sensor from bus."""
         expose_sensor = ExposeSensor(
             xknx, "TestSensor", value_type="percent", group_address="1/2/3"
@@ -149,7 +149,7 @@ class TestExposeSensor:
             payload=GroupValueResponse(DPTArray((0x40,))),
         )
 
-    async def test_process_temperature(self, xknx:XKNX) -> None:
+    async def test_process_temperature(self, xknx: XKNX) -> None:
         """Test reading temperature expose sensor from bus."""
         expose_sensor = ExposeSensor(
             xknx, "TestSensor", value_type="temperature", group_address="1/2/3"
@@ -165,7 +165,7 @@ class TestExposeSensor:
             payload=GroupValueResponse(DPTArray((0x0C, 0x1A))),
         )
 
-    async def test_process_no_respond_to_read(self, xknx:XKNX) -> None:
+    async def test_process_no_respond_to_read(self, xknx: XKNX) -> None:
         """Test expose sensor with respond_to_read set to False."""
         expose_sensor = ExposeSensor(
             xknx,
@@ -195,7 +195,7 @@ class TestExposeSensor:
     #
     # PROCESS CALLBACK
     #
-    async def test_process_callback(self, xknx:XKNX) -> None:
+    async def test_process_callback(self, xknx: XKNX) -> None:
         """Test setting value. Test if callback is called."""
 
         after_update_callback = Mock()
@@ -212,8 +212,9 @@ class TestExposeSensor:
     #
     # TEST COOLDOWN
     #
-    async def test_cooldown(self, time_travel: EventLoopClockAdvancer,
-                            xknx:XKNX) -> None:
+    async def test_cooldown(
+        self, time_travel: EventLoopClockAdvancer, xknx: XKNX
+    ) -> None:
         """Test cooldown."""
         xknx.connection_manager.connection_state_changed(XknxConnectionState.CONNECTED)
         xknx.cemi_handler = AsyncMock()
@@ -388,7 +389,7 @@ class TestExposeSensor:
         await xknx.telegram_queue.stop()
 
     async def test_cooldown_read_request(
-            self, time_travel: EventLoopClockAdvancer, xknx:XKNX
+        self, time_travel: EventLoopClockAdvancer, xknx: XKNX
     ) -> None:
         """Test cooldown for read requests."""
         xknx.connection_manager.connection_state_changed(XknxConnectionState.CONNECTED)
@@ -432,7 +433,9 @@ class TestExposeSensor:
 
         await xknx.telegram_queue.stop()
 
-    async def test_set_same_payload(self, time_travel: EventLoopClockAdvancer, xknx:XKNX) -> None:
+    async def test_set_same_payload(
+        self, time_travel: EventLoopClockAdvancer, xknx: XKNX
+    ) -> None:
         """Test expose sensor with similar payloads in cooldown."""
         xknx.connection_manager.connection_state_changed(XknxConnectionState.CONNECTED)
         expose_sensor = ExposeSensor(

@@ -19,7 +19,7 @@ from ..telegram.address import (
 )
 
 if TYPE_CHECKING:
-    from . import XKNX
+    from .. import XKNX
 
 logger = logging.getLogger("xknx.management.procedures")
 

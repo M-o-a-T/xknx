@@ -29,7 +29,7 @@ knx_logger = logging.getLogger("xknx.knx")
 class TCPTransport(KNXIPTransport):
     """Class for handling (sending and receiving) TCP packets."""
 
-    __slots__ = ("_local_addr", "_stream", "remote_hpai")
+    __slots__ = ("_local_addr", "_stream", "_wlock", "remote_hpai")
 
     def __init__(
         self,
@@ -42,6 +42,7 @@ class TCPTransport(KNXIPTransport):
         self.remote_hpai = HPAI(*remote_addr, protocol=HostProtocol.IPV4_TCP)
         self._stream: anyio.abc.SocketStream | None = None
         self._local_addr: tuple[str, int] | None = None
+        self._wlock: anyio.Lock = anyio.Lock()
 
     async def connect(self) -> None:
         """Connect the TCP socket and start the reader task."""
@@ -150,7 +151,8 @@ class TCPTransport(KNXIPTransport):
         if stream is None or self._closed:
             raise CommunicationError("Transport not connected")
         try:
-            await stream.send(knxipframe.to_knx())
+            async with self._wlock:
+                await stream.send(knxipframe.to_knx())
         except (anyio.ClosedResourceError, anyio.BrokenResourceError) as err:
             raise CommunicationError(f"TCP send failed: {err}") from err
 

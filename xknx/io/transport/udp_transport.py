@@ -35,6 +35,7 @@ class UDPTransport(KNXIPTransport):
         "_local_addr_assigned",
         "_main_socket",
         "_multicast_socket",
+        "_wlock",
         "local_addr",
         "multicast",
     )
@@ -59,6 +60,7 @@ class UDPTransport(KNXIPTransport):
         self._main_socket: anyio.abc.UDPSocket | None = None
         self._multicast_socket: anyio.abc.UDPSocket | None = None
         self._local_addr_assigned: tuple[str, int] | None = None
+        self._wlock: anyio.Lock = anyio.Lock()
 
     @staticmethod
     def create_multicast_sock(
@@ -172,7 +174,8 @@ class UDPTransport(KNXIPTransport):
             )
             _addr = self.remote_addr
         try:
-            await sock.sendto(knxipframe.to_knx(), _addr[0], _addr[1])
+            async with self._wlock:
+                await sock.sendto(knxipframe.to_knx(), _addr[0], _addr[1])
         except (anyio.ClosedResourceError, anyio.BrokenResourceError) as err:
             raise CommunicationError(f"UDP send failed: {err}") from err
 

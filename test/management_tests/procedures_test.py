@@ -133,9 +133,7 @@ async def test_nm_individual_address_read(
     individual_address_2 = IndividualAddress("15.15.255")
 
     async with anyio.create_task_group() as tg:
-        task = spawn(
-            tg, procedures.nm_individual_address_read(xknx=xknx, timeout=_timeout)
-        )
+        task = spawn(tg, procedures.nm_individual_address_read(xknx=xknx))
         address_broadcast = Telegram(
             GroupAddress("0/0/0"), payload=apci.IndividualAddressRead()
         )
@@ -174,9 +172,7 @@ async def test_nm_individual_address_read_multiple(
     async with anyio.create_task_group() as tg:
         task = spawn(
             tg,
-            procedures.nm_individual_address_read(
-                xknx=xknx, timeout=_timeout, raise_if_multiple=True
-            ),
+            procedures.nm_individual_address_read(xknx=xknx, raise_if_multiple=True),
         )
         address_broadcast = Telegram(
             GroupAddress("0/0/0"), payload=apci.IndividualAddressRead()
